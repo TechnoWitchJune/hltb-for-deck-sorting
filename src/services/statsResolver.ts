@@ -39,15 +39,22 @@ export function isStale(stats: HLTBStats, now: Date = new Date()): boolean {
 /**
  * Whether a row with no times is worth asking about again.
  *
- * A game HLTB has never heard of under any name is not going to appear because
- * a backfill ran twice, and the user marking it as absent is final. A row that
- * only failed the confidence threshold is worth another look, since the title
- * may now match better or the candidate set may have changed.
+ * Only the user marking a game as absent is final, because that is a decision
+ * rather than an observation. Everything else is governed by the staleness
+ * clock above.
+ *
+ * 'no-results' used to be permanent too, on the reasoning that a game HLTB has
+ * never heard of will not appear because a backfill ran twice. That is wrong on
+ * both counts. HLTB gains entries continuously, so "no entry" is an observation
+ * with a date on it and not a fact; and treating it as permanent meant a single
+ * bad pass could put a whole library beyond the reach of the fetch button,
+ * which is exactly what happened when a retired endpoint answered every lookup
+ * with an HTML page. Letting the thirty-day backfill clock govern it costs one
+ * retry per game per month and cannot wedge.
  */
 export function shouldRetry(stats: HLTBStats | null | undefined): boolean {
     if (!stats) return true;
     if (stats.outcome === 'manual-none') return false;
-    if (stats.outcome === 'no-results') return false;
     return true;
 }
 

@@ -31,7 +31,11 @@ export default {
             esModuleInterop: true,
             allowSyntheticDefaultImports: true,
             skipLibCheck: true,
-            include: ['src/services/**/*.ts', 'test/**/*.ts'],
+            include: [
+                'src/services/**/*.ts',
+                'src/hooks/GameInfoData.ts',
+                'test/**/*.ts',
+            ],
         }),
     ],
 };

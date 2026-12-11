@@ -86,6 +86,20 @@ export const BackfillSection = () => {
             )}
 
             {/*
+              A run with nothing to do used to render nothing at all, so the
+              progress bar appeared and vanished and the button looked broken.
+              Saying so is the difference between "it did not work" and "there
+              was nothing to fetch".
+            */}
+            {!running && progress && progress.total === 0 && progress.ran && (
+                <PanelSectionRow>
+                    <div style={{ fontSize: '0.9em', opacity: 0.8 }}>
+                        {lang('fetchNothingToDo')}
+                    </div>
+                </PanelSectionRow>
+            )}
+
+            {/*
               Reported separately and prominently, rather than folded into the
               miss count. A run that reached nothing is not a run that found
               nothing, and the user needs to know their cached times were left

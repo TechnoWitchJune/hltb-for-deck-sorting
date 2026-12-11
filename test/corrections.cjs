@@ -132,6 +132,75 @@ check('an empty library is never settled, even twice over', () => {
     assert.strictEqual(c.isLibrarySettled(0, 0), false);
 });
 
+// ------------------------------------------- distrusting bad verdicts
+
+/*
+  Recovery from the episode that made these necessary. Builds between the Decky
+  port and the endpoint fix asked a retired HLTB endpoint for every game, got an
+  HTML page, and stored "HLTB has no entry for this" for the whole library.
+  Because that verdict was treated as settled, the fetch button then had nothing
+  to do and returned instantly, with no way back short of clearing the cache.
+*/
+
+const stored = (over = {}) => ({
+    mainStat: '--',
+    mainPlusStat: '--',
+    completeStat: '--',
+    allStylesStat: '--',
+    lastUpdatedAt: new Date('2026-12-11T00:00:00Z'),
+    showStats: true,
+    schema: 2,
+    ...over,
+});
+
+check('a timeless no-results row from an older schema is distrusted', () => {
+    const row = c.hydrateStats(stored({ outcome: 'no-results' }));
+    assert.strictEqual(row.outcome, undefined, 'verdict should be cleared');
+    // Dated to the epoch so the staleness clock treats it as never checked;
+    // clearing the verdict alone would leave it waiting out a 30-day TTL.
+    assert.strictEqual(row.lastUpdatedAt.getTime(), 0);
+    assert.strictEqual(row.schema, c.STATS_SCHEMA);
+});
+
+check('a below-threshold row with no times is distrusted too', () => {
+    const row = c.hydrateStats(stored({ outcome: 'below-threshold' }));
+    assert.strictEqual(row.outcome, undefined);
+    assert.strictEqual(row.lastUpdatedAt.getTime(), 0);
+});
+
+check('a row carrying real times keeps its verdict and its date', () => {
+    const when = new Date('2026-12-11T00:00:00Z');
+    const row = c.hydrateStats(
+        stored({
+            mainStat: '12.5',
+            mainSeconds: 45000,
+            outcome: 'matched',
+            lastUpdatedAt: when,
+        })
+    );
+    assert.strictEqual(row.outcome, 'matched');
+    assert.strictEqual(row.lastUpdatedAt.getTime(), when.getTime());
+});
+
+check('the user marking a game absent survives the upgrade', () => {
+    // Their decision, not a failed lookup, so it must not be thrown away.
+    const row = c.hydrateStats(stored({ outcome: 'manual-none' }));
+    assert.strictEqual(row.outcome, 'manual-none');
+});
+
+check('an already-current row is passed through untouched', () => {
+    const when = new Date('2026-12-11T00:00:00Z');
+    const row = c.hydrateStats(
+        stored({
+            schema: c.STATS_SCHEMA,
+            outcome: 'no-results',
+            lastUpdatedAt: when,
+        })
+    );
+    assert.strictEqual(row.outcome, 'no-results');
+    assert.strictEqual(row.lastUpdatedAt.getTime(), when.getTime());
+});
+
 if (failures.length) {
     console.log(`FAIL: ${failures.length} check(s) failed\n`);
     for (const failure of failures) console.log(`  - ${failure}`);

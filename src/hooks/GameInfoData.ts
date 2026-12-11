@@ -11,8 +11,18 @@ export type SearchResults = {
 
 import type { MatchOutcome, MatchSource } from '../services/matcher';
 
-/** Current cache shape. Entries written before sorting existed have none. */
-export const STATS_SCHEMA = 2;
+/**
+ * Current cache shape. Entries written before sorting existed have none.
+ *
+ * Bumped to 3 to invalidate a specific kind of bad data rather than to change
+ * the shape. Builds of this fork between the port and the endpoint fix asked a
+ * retired HLTB endpoint for every game, got an HTML page back, and recorded the
+ * result as "HLTB has no entry for this" -- a verdict the plugin then treated
+ * as settled and refused to re-ask. A library filled with those is permanently
+ * stuck: the fetch button finds nothing to do and returns immediately. Rows
+ * carrying a verdict from that era are therefore distrusted on read.
+ */
+export const STATS_SCHEMA = 3;
 
 /** No stat is ever stored as 0 hours, so 0 unambiguously means "unknown". */
 export const UNKNOWN_SECONDS = 0;
@@ -108,6 +118,41 @@ export function hydrateStats(raw: HLTBStats): HLTBStats {
 
     if (raw.schema === STATS_SCHEMA) {
         return { ...raw, lastUpdatedAt };
+    }
+
+    /*
+      A "nothing found" verdict from an older row cannot be trusted, because the
+      broken builds produced one for every game in the library. Clearing the
+      outcome alone is not enough to recover: the row would still carry a recent
+      timestamp and a thirty-day backfill clock, so it would not come up for
+      another look until next month. Dating it to the epoch instead says what is
+      actually true, which is that this game has never been successfully
+      checked.
+
+      Rows that carry times are left with their verdict and date intact. Those
+      are real results, and there is no reason to re-fetch them.
+    */
+    const hasAnyTime = Boolean(
+        (raw.mainSeconds ?? displayToSeconds(raw.mainStat)) ||
+            (raw.mainPlusSeconds ?? displayToSeconds(raw.mainPlusStat)) ||
+            (raw.completeSeconds ?? displayToSeconds(raw.completeStat)) ||
+            (raw.allStylesSeconds ?? displayToSeconds(raw.allStylesStat))
+    );
+    const distrusted =
+        !hasAnyTime &&
+        (raw.outcome === 'no-results' || raw.outcome === 'below-threshold');
+
+    if (distrusted) {
+        return {
+            ...raw,
+            lastUpdatedAt: new Date(0),
+            outcome: undefined,
+            mainSeconds: 0,
+            mainPlusSeconds: 0,
+            completeSeconds: 0,
+            allStylesSeconds: 0,
+            schema: STATS_SCHEMA,
+        };
     }
 
     return {

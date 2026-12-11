@@ -5,7 +5,13 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase4-working-hltb-api.zip` | Everything so far, plus the current HLTB search endpoint and its token handshake. Fetching works again. **Install this one.** |
+| `phase5-unstick-the-cache.zip` | Everything so far, plus recovery from the empty rows the broken builds wrote. **Install this one.** |
+
+The earlier builds recorded "HLTB has no entry for this" for every game in the
+library, and that verdict was treated as settled — so pressing **Fetch all
+data** found nothing to do and the progress bar appeared and vanished again.
+Those rows are now distrusted on read and dated as never checked, so one press
+of the button refetches the library. No need to clear the cache first.
 
 Press **Fetch all data** and let it run. If anything goes wrong the line under
 the button now says *why* — "could not reach HowLongToBeat" with a reason, kept

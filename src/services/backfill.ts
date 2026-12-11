@@ -51,6 +51,13 @@ export type BackfillProgress = {
      * only one of them is the user's problem to act on.
      */
     unreachable: number;
+    /**
+     * True once a pass has actually been started in this session.
+     *
+     * Distinguishes "no run has happened yet" from "a run finished and had
+     * nothing to do", which are both a total of zero and must not look alike.
+     */
+    ran: boolean;
     /** Why, from the first failure. Empty when nothing was unreachable. */
     unreachableDetail: string;
     /**
@@ -82,6 +89,7 @@ const IDLE: BackfillProgress = {
     unreachable: 0,
     unreachableDetail: '',
     abortedUnreachable: false,
+    ran: false,
 };
 
 let progress: BackfillProgress = { ...IDLE };
@@ -146,6 +154,7 @@ async function runQueue(
         unreachable: 0,
         unreachableDetail: '',
         abortedUnreachable: false,
+        ran: true,
     };
     cancelRequested = false;
     emit();

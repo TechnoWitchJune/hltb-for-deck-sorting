@@ -89,10 +89,20 @@ check('an uncached game is worth fetching', () => {
     assert.strictEqual(r.shouldRetry(null), true);
     assert.strictEqual(r.shouldRetry(undefined), true);
 });
-check('a game HLTB has never heard of is not retried', () => {
-    assert.strictEqual(r.shouldRetry(row({ outcome: 'no-results' })), false);
+check('a game HLTB had no entry for is retried on the clock, not never', () => {
+    /*
+      Deliberately the opposite of what this asserted before. Making
+      'no-results' permanent meant one bad pass -- a retired endpoint answering
+      every lookup with an HTML page -- could put an entire library beyond the
+      reach of the fetch button, with no way back short of clearing the cache.
+      The staleness clock is the right governor: HLTB gains entries over time,
+      so "no entry" is an observation with a date on it rather than a fact.
+    */
+    assert.strictEqual(r.shouldRetry(row({ outcome: 'no-results' })), true);
 });
-check('a game the user marked as absent is not retried', () => {
+check('only the user marking a game absent is permanent', () => {
+    // A decision rather than an observation, so it is the one verdict that
+    // never expires.
     assert.strictEqual(r.shouldRetry(row({ outcome: 'manual-none' })), false);
 });
 check('a near-miss IS retried, since the matcher may improve', () => {

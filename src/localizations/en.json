@@ -98,6 +98,7 @@
     "fetchMissed": "no data found",
     "fetchUnreachable": "Could not reach HowLongToBeat",
     "fetchUnreachableKept": "Your existing times were kept.",
+    "fetchNothingToDo": "Everything is already up to date.",
     "fetchDone": "Finished",
     "fetchCancelled": "Stopped",
     "autoFetchNew": "Fetch data for newly added games",
