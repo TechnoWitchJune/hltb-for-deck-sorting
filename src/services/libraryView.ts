@@ -41,3 +41,20 @@ export const ROW_ART_SIZE: Record<RowArt, { width: number; height: number }> = {
     capsule: { width: 92, height: 43 },
     none: { width: 0, height: 0 },
 };
+
+/**
+ * Geometry shared by a list row and the column header above it.
+ *
+ * In one place because the two were each carrying their own copy of these
+ * numbers, and the header had no counterpart for the artwork slot at all -- so
+ * the labels and totals sat a slot's width to the left of the figures they
+ * were describing. Columns that must line up cannot be described twice.
+ */
+export const ROW_LAYOUT = {
+    /** Gap between the artwork, the title and each figure. */
+    gap: '0.75em',
+    /** Horizontal inset, matching the row's own padding. */
+    paddingX: '0.6em',
+    /** Width of one numeric column. Wide enough for "100.5". */
+    statWidth: '4.5em',
+} as const;

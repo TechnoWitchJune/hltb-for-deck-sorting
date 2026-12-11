@@ -5,6 +5,7 @@ import {
     Focusable,
     PanelSection,
     PanelSectionRow,
+    gamepadTabbedPageClasses,
     scrollClasses,
     SliderField,
     TextField,
@@ -16,9 +17,8 @@ import {
     LibraryRow,
     SortDirection,
     SortKey,
-    totalForSortKey,
 } from '../../services/librarySort';
-import { RowArt } from '../../services/libraryView';
+import { ROW_ART_SIZE, ROW_LAYOUT, RowArt } from '../../services/libraryView';
 import { libraryViewKey, updateCache } from '../../hooks/Cache';
 import { useLibraryRows } from './useLibraryRows';
 import { LibraryRowItem } from './LibraryRowItem';
@@ -61,19 +61,44 @@ function resolveScrollClassName(): string {
 const scrollClassName = resolveScrollClassName();
 
 /**
- * Localization key naming each sortable stat.
+ * Room to leave at the top for Steam's own header, which overlays this page.
  *
- * Sorting by name has no total of its own and borrows the main-story one (see
- * totalForSortKey), so it is labelled as main story rather than as "name",
- * which would attach the wrong name to a real number.
+ * Steam publishes the height as a value on its tabbed-page class module --
+ * keys like `headerHeight` there are CSS lengths rather than class names -- so
+ * the real number is used when it is readable and a measured-by-eye default
+ * when it is not. Hardcoding 40px alone would be wrong the moment the header
+ * changes or the window is a different size.
+ *
+ * Validated as a length rather than trusted: this is the same
+ * sniff-the-minified-modules lookup as the scroll classes, so it can return a
+ * class name, undefined, or something else entirely.
  */
-const SORT_KEY_LABEL = {
-    main: 'mainShort',
-    mainPlus: 'mainPlusShort',
-    complete: 'completeShort',
-    allStyles: 'allStylesShort',
-    name: 'mainShort',
-} as const;
+function resolveHeaderHeight(): string {
+    const FALLBACK = '48px';
+    try {
+        const value = gamepadTabbedPageClasses?.headerHeight;
+        if (typeof value !== 'string') return FALLBACK;
+        // A CSS length, e.g. "40px" or "2.5rem". Anything else -- most likely a
+        // generated class name -- is not usable as a size.
+        return /^\d+(\.\d+)?(px|rem|em|vh)$/.test(value.trim())
+            ? value.trim()
+            : FALLBACK;
+    } catch {
+        return FALLBACK;
+    }
+}
+
+const headerHeight = resolveHeaderHeight();
+
+/*
+  Vertical breathing room under a row of bare Dropdowns.
+
+  PanelSectionRow takes no style of its own, and a Dropdown is not a Field, so
+  these rows arrive with none of the padding that SliderField and TextField
+  bring with them -- which left the artwork, collection and range controls
+  stacked flush against each other.
+*/
+const CONTROL_ROW = { marginBottom: '0.6em' } as const;
 
 export const LibraryPage = () => {
     const lang = useLocalization();
@@ -130,17 +155,12 @@ export const LibraryPage = () => {
         { data: 'none', label: lang('rowArtNone') },
     ];
 
+    // Keeps the column header's spacer in step with the rows' art slot.
+    const artSlotWidth = ROW_ART_SIZE[view.rowArt].width;
+
     const maxSliderValue = Number.isFinite(filters.maxHours)
         ? Math.min(MAX_RANGE_HOURS, filters.maxHours)
         : MAX_RANGE_HOURS;
-
-    /*
-      The total for whichever stat the list is ordered by, promoted next to the
-      heading. The footer carries all four; this is the one the user just asked
-      to sort on, and the one they would otherwise have to scroll to the bottom
-      to read.
-    */
-    const headlineTotal = totalForSortKey(totals, filters.sortKey);
 
     return (
         /*
@@ -178,6 +198,12 @@ export const LibraryPage = () => {
                 minHeight: 0,
                 overflowY: 'scroll',
                 margin: '0 1.5em',
+                /*
+                  Steam's header overlays this route, so the first control was
+                  sitting underneath it. The extra 8px is breathing room rather
+                  than part of the measurement.
+                */
+                paddingTop: `calc(${headerHeight} + 8px)`,
                 paddingBottom: '2em',
             }}
         >
@@ -194,7 +220,13 @@ export const LibraryPage = () => {
 
             <PanelSection title={lang('sortAndFilter')}>
                 <PanelSectionRow>
-                    <Focusable style={{ display: 'flex', gap: '0.5em' }}>
+                    <Focusable
+                        style={{
+                            display: 'flex',
+                            gap: '0.5em',
+                            ...CONTROL_ROW,
+                        }}
+                    >
                         <Dropdown
                             rgOptions={sortOptions}
                             selectedOption={filters.sortKey}
@@ -232,7 +264,7 @@ export const LibraryPage = () => {
                   "all", so the behaviour is exactly that.
                 */}
                 <PanelSectionRow>
-                    <Focusable>
+                    <Focusable style={CONTROL_ROW}>
                         <Dropdown
                             rgOptions={rowArtOptions}
                             selectedOption={view.rowArt}
@@ -248,7 +280,7 @@ export const LibraryPage = () => {
                 </PanelSectionRow>
                 {collections.length > 0 && (
                     <PanelSectionRow>
-                        <Focusable>
+                        <Focusable style={CONTROL_ROW}>
                             <Dropdown
                                 rgOptions={collectionOptions}
                                 selectedOption={filters.collection}
@@ -311,41 +343,25 @@ export const LibraryPage = () => {
                 </PanelSectionRow>
             </PanelSection>
 
-            {/*
-              The heading is rendered here rather than passed as PanelSection's
-              `title`, which is typed as a plain string and so cannot hold the
-              total beside the count.
-            */}
             <PanelSection>
+                {/*
+                  Just the count. The totals used to sit at the far right of
+                  this line, which read as floating: they lined up with nothing
+                  in the table underneath. They are now in the column header
+                  below, directly over the figures they total.
+                */}
                 <PanelSectionRow>
                     <div
                         style={{
-                            display: 'flex',
-                            alignItems: 'baseline',
-                            justifyContent: 'space-between',
-                            gap: '1em',
+                            padding: `0 ${ROW_LAYOUT.paddingX}`,
                             textTransform: 'uppercase',
                             fontSize: '0.9em',
                             opacity: 0.8,
                         }}
                     >
-                        <span>
-                            {`${lang('games')} (${visible.length}/${
-                                rows.length
-                            } of ${totalApps})`}
-                        </span>
-                        {headlineTotal.games > 0 && (
-                            <span
-                                style={{
-                                    fontVariantNumeric: 'tabular-nums',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
-                                {`${lang(
-                                    SORT_KEY_LABEL[filters.sortKey]
-                                )}: ${formatTotalHours(headlineTotal.seconds)}`}
-                            </span>
-                        )}
+                        {`${lang('games')} (${visible.length}/${
+                            rows.length
+                        } of ${totalApps})`}
                     </div>
                 </PanelSectionRow>
 
@@ -367,54 +383,104 @@ export const LibraryPage = () => {
                     </PanelSectionRow>
                 )}
 
-                {/* Column key, so four numeric columns are readable. */}
+                {/*
+                  Column header, doubling as the totals row.
+
+                  Each figure sits directly above the column it totals, which
+                  is what the old right-floated heading could not do. It also
+                  carries a spacer for the artwork slot -- without one, every
+                  label sat a slot's width left of its own column.
+                */}
                 {rows.length > 0 && (
                     <PanelSectionRow>
                         <div
                             style={{
                                 display: 'flex',
-                                gap: '0.75em',
-                                padding: '0 0.6em',
+                                alignItems: 'flex-end',
+                                gap: ROW_LAYOUT.gap,
+                                padding: `0 ${ROW_LAYOUT.paddingX}`,
+                                marginBottom: '0.3em',
+                                paddingBottom: '0.3em',
+                                borderBottom:
+                                    '1px solid rgba(255, 255, 255, 0.12)',
                                 fontSize: '0.75em',
-                                textTransform: 'uppercase',
-                                opacity: 0.6,
                             }}
                         >
-                            <div style={{ flex: '1 1 auto' }}>
+                            {artSlotWidth > 0 && (
+                                <div
+                                    style={{
+                                        flex: `0 0 ${artSlotWidth}px`,
+                                        width: artSlotWidth,
+                                    }}
+                                />
+                            )}
+                            <div
+                                style={{
+                                    flex: '1 1 auto',
+                                    minWidth: 0,
+                                    textTransform: 'uppercase',
+                                    opacity: 0.6,
+                                }}
+                            >
                                 {lang('games')}
                             </div>
-                            <div
-                                style={{
-                                    minWidth: '4.5em',
-                                    textAlign: 'right',
-                                }}
-                            >
-                                {lang('mainShort')}
-                            </div>
-                            <div
-                                style={{
-                                    minWidth: '4.5em',
-                                    textAlign: 'right',
-                                }}
-                            >
-                                {lang('mainPlusShort')}
-                            </div>
-                            <div
-                                style={{
-                                    minWidth: '4.5em',
-                                    textAlign: 'right',
-                                }}
-                            >
-                                {lang('completeShort')}
-                            </div>
-                            <div
-                                style={{
-                                    minWidth: '4.5em',
-                                    textAlign: 'right',
-                                }}
-                            >
-                                {lang('allStylesShort')}
-                            </div>
+                            {(
+                                [
+                                    ['main', 'mainShort', totals.main],
+                                    [
+                                        'mainPlus',
+                                        'mainPlusShort',
+                                        totals.mainPlus,
+                                    ],
+                                    [
+                                        'complete',
+                                        'completeShort',
+                                        totals.complete,
+                                    ],
+                                    [
+                                        'allStyles',
+                                        'allStylesShort',
+                                        totals.allStyles,
+                                    ],
+                                ] as const
+                            ).map(([key, labelKey, total]) => {
+                                // Matches the row cells, so the column being
+                                // sorted on is emphasised all the way down.
+                                const sorted = filters.sortKey === key;
+                                return (
+                                    <div
+                                        key={key}
+                                        style={{
+                                            minWidth: ROW_LAYOUT.statWidth,
+                                            textAlign: 'right',
+                                        }}
+                                    >
+                                        <div
+                                            style={{
+                                                textTransform: 'uppercase',
+                                                opacity: sorted ? 0.9 : 0.6,
+                                            }}
+                                        >
+                                            {lang(labelKey)}
+                                        </div>
+                                        <div
+                                            style={{
+                                                fontVariantNumeric:
+                                                    'tabular-nums',
+                                                fontWeight: sorted ? 700 : 400,
+                                                opacity: sorted ? 1 : 0.75,
+                                                whiteSpace: 'nowrap',
+                                            }}
+                                        >
+                                            {total.games > 0
+                                                ? formatTotalHours(
+                                                      total.seconds
+                                                  )
+                                                : '--'}
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </PanelSectionRow>
                 )}

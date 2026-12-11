@@ -246,21 +246,6 @@ export function totalsFor(rows: readonly LibraryRow[]): LibraryTotals {
 }
 
 /**
- * The total matching the stat the list is ordered by.
- *
- * That is the number worth promoting next to the heading: the user has just
- * asked to sort by it, so it is the one they are reading the list against.
- * Sorting by name has no total of its own, and main story is the most widely
- * populated stat on HLTB, so it stands in.
- */
-export function totalForSortKey(
-    totals: LibraryTotals,
-    key: SortKey
-): StatTotal {
-    return key === 'name' ? totals.main : totals[key];
-}
-
-/**
  * Seconds as a readable span of hours, for a total rather than one game.
  *
  * Totals run to thousands of hours, where a decimal place is noise, so it is

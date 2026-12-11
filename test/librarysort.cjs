@@ -360,29 +360,6 @@ check('total hours drop the decimal once they stop being precise', () => {
     assert.strictEqual(s.formatTotalHours(hours(250)), '250 h (10.4 d)');
 });
 
-// ------------------------------------------- total for the sorted stat
-
-check('the headline total follows the stat being sorted on', () => {
-    const rows = [
-        row(1, 'A', 10, { stats: { completeSeconds: hours(20) } }),
-        row(2, 'B', 5),
-    ];
-    const t = s.totalsFor(rows);
-    assert.strictEqual(s.totalForSortKey(t, 'main').seconds, hours(15));
-    assert.strictEqual(s.totalForSortKey(t, 'complete').seconds, hours(20));
-    assert.strictEqual(s.totalForSortKey(t, 'complete').games, 1);
-});
-
-check('sorting by name borrows the main-story total', () => {
-    // Name has no total of its own, and main story is the most widely
-    // populated stat, so it is the honest stand-in.
-    const t = s.totalsFor([row(1, 'A', 10)]);
-    assert.deepStrictEqual(
-        s.totalForSortKey(t, 'name'),
-        s.totalForSortKey(t, 'main')
-    );
-});
-
 // ------------------------------------------------------------ game art
 
 /*
@@ -448,6 +425,70 @@ check('a throwing getter is skipped rather than fatal', () => {
     assert.strictEqual(got.capsuleUrl, 'live');
 });
 
+check('an array of custom art is accepted, newest first', () => {
+    /*
+      The GetCustom*URLs getters return an array where the others return a
+      string. Treating only strings as answers is what made capsule art come
+      back empty for every game with custom artwork.
+    */
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({}),
+            GetCustomLandcapeImageURLs: () => ['newest', 'older'],
+        },
+        () => s.getAppArt(7)
+    );
+    assert.strictEqual(got.capsuleUrl, 'newest');
+});
+
+check('an empty array falls through rather than counting as art', () => {
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({}),
+            GetCustomLandcapeImageURLs: () => [],
+            GetCachedLandscapeImageURLForApp: () => 'cached',
+        },
+        () => s.getAppArt(7)
+    );
+    assert.strictEqual(got.capsuleUrl, 'cached');
+});
+
+check('an array of blanks falls through too', () => {
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({}),
+            GetCustomLandcapeImageURLs: () => ['', '   ', null],
+            GetLandscapeImageURLForApp: () => 'live',
+        },
+        () => s.getAppArt(7)
+    );
+    assert.strictEqual(got.capsuleUrl, 'live');
+});
+
+check('a vertical capsule is a last resort, not a first choice', () => {
+    // Cropped hard in a wide slot, so it must never win over landscape art.
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({}),
+            GetCachedLandscapeImageURLForApp: () => 'landscape',
+            GetVerticalCapsuleURLForApp: () => 'portrait',
+        },
+        () => s.getAppArt(7)
+    );
+    assert.strictEqual(got.capsuleUrl, 'landscape');
+});
+
+check('vertical art is used when there is no wide art at all', () => {
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({}),
+            GetVerticalCapsuleURLForApp: () => 'portrait',
+        },
+        () => s.getAppArt(7)
+    );
+    assert.strictEqual(got.capsuleUrl, 'portrait');
+});
+
 check('a missing or malformed appStore yields no art', () => {
     const none = { iconUrl: null, capsuleUrl: null };
     assert.deepStrictEqual(withAppStore(undefined, () => s.getAppArt(7)), none);
@@ -469,6 +510,96 @@ check('a missing or malformed appStore yields no art', () => {
         ),
         none
     );
+});
+
+function withDetailsStore(store, fn) {
+    const had = Object.prototype.hasOwnProperty.call(
+        globalThis,
+        'appDetailsStore'
+    );
+    const previous = globalThis.appDetailsStore;
+    globalThis.appDetailsStore = store;
+    try {
+        return fn();
+    } finally {
+        if (had) globalThis.appDetailsStore = previous;
+        else delete globalThis.appDetailsStore;
+    }
+}
+
+check('app details supply capsule art when the getters have none', () => {
+    const got = withDetailsStore(
+        {
+            GetAppDetails: () => ({
+                libraryAssets: { strCapsuleImage: 'from-details' },
+            }),
+        },
+        () =>
+            withAppStore(
+                { GetAppOverviewByAppID: () => ({}) },
+                () => s.getAppArt(7)
+            )
+    );
+    assert.strictEqual(got.capsuleUrl, 'from-details');
+});
+
+check('the hero image stands in when there is no capsule in details', () => {
+    const got = withDetailsStore(
+        {
+            GetAppDetails: () => ({
+                libraryAssets: { strHeroImage: 'hero' },
+            }),
+        },
+        () =>
+            withAppStore(
+                { GetAppOverviewByAppID: () => ({}) },
+                () => s.getAppArt(7)
+            )
+    );
+    assert.strictEqual(got.capsuleUrl, 'hero');
+});
+
+check('details are never preferred over the landscape getters', () => {
+    const got = withDetailsStore(
+        {
+            GetAppDetails: () => ({
+                libraryAssets: { strCapsuleImage: 'from-details' },
+            }),
+        },
+        () =>
+            withAppStore(
+                {
+                    GetAppOverviewByAppID: () => ({}),
+                    GetCachedLandscapeImageURLForApp: () => 'cached',
+                },
+                () => s.getAppArt(7)
+            )
+    );
+    assert.strictEqual(got.capsuleUrl, 'cached');
+});
+
+check('an unloaded or throwing details store is not fatal', () => {
+    // Details are only populated once Steam has loaded them for the app, which
+    // is not guaranteed for an arbitrary appid.
+    for (const store of [
+        undefined,
+        {},
+        { GetAppDetails: () => null },
+        { GetAppDetails: () => ({ libraryAssets: null }) },
+        {
+            GetAppDetails: () => {
+                throw new Error('not loaded');
+            },
+        },
+    ]) {
+        const got = withDetailsStore(store, () =>
+            withAppStore(
+                { GetAppOverviewByAppID: () => ({}) },
+                () => s.getAppArt(7)
+            )
+        );
+        assert.strictEqual(got.capsuleUrl, null);
+    }
 });
 
 check('an invalid appid is rejected without touching the store', () => {

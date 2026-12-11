@@ -5,7 +5,12 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase12-playbar-style.zip` | Everything so far, plus a **Play bar** style that sits beside the play time instead of over the art. **Install this one.** |
+| `phase13-sortpage-polish.zip` | Everything so far, plus sort-page fixes: clears Steam's header, capsule art finds more sources, spaced-out controls, and totals aligned over their columns. **Install this one.** |
+
+If capsule art is still blank for most games, that is worth reporting rather
+than living with: the fallback chain now covers every wide-image source the
+client exposes plus Steam's own resolved asset URLs, so blanks would mean the
+art is reachable only through a route none of the typings describe.
 
 The Play bar style starts at the plugin's anchor point, immediately below the
 artwork. Nothing in a plugin can measure where the play-time block ends or the

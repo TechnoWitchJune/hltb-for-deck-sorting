@@ -1,6 +1,6 @@
 import { Focusable, Navigation, Router } from '@decky/ui';
 import { LibraryRow, SortKey } from '../../services/librarySort';
-import { RowArt } from '../../services/libraryView';
+import { ROW_LAYOUT, RowArt } from '../../services/libraryView';
 import useLocalization from '../../hooks/useLocalization';
 import { RowArtwork } from './RowArtwork';
 
@@ -14,7 +14,7 @@ type LibraryRowItemProps = {
 };
 
 const cell = (emphasis: boolean) => ({
-    minWidth: '4.5em',
+    minWidth: ROW_LAYOUT.statWidth,
     textAlign: 'right' as const,
     fontVariantNumeric: 'tabular-nums' as const,
     fontWeight: emphasis ? 700 : 400,
@@ -60,8 +60,8 @@ export const LibraryRowItem = ({
             style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.75em',
-                padding: '0.4em 0.6em',
+                gap: ROW_LAYOUT.gap,
+                padding: `0.4em ${ROW_LAYOUT.paddingX}`,
                 borderRadius: 4,
             }}
             onActivate={open}
