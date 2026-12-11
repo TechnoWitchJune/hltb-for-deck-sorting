@@ -5,15 +5,16 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase3-protect-cached-data.zip` | Everything so far, plus: a failed lookup can no longer overwrite cached times, and the backfill reports *why* it could not reach HLTB. **Install this one.** |
+| `phase4-working-hltb-api.zip` | Everything so far, plus the current HLTB search endpoint and its token handshake. Fetching works again. **Install this one.** |
 
-After installing, press **Fetch all data** once and read the line under the
-button. It now distinguishes "no data found" from "could not reach
-HowLongToBeat", and in the second case says what came back instead — a bot
-challenge, a captcha, an HTTP status, or a web page where JSON was expected.
-That message is the thing to report; it is the difference between a matching
-problem and a connectivity problem, which previously both looked like an empty
-library.
+Press **Fetch all data** and let it run. If anything goes wrong the line under
+the button now says *why* — "could not reach HowLongToBeat" with a reason, kept
+separate from "no data found" — and a failed lookup can no longer overwrite
+times that are already cached.
+
+`npm run test:live` asks the real site for three games whose answers are known
+and checks the client gets them. Run it first whenever fetching appears broken:
+it separates "HLTB moved again" from anything in this plugin, in one command.
 
 Decky → Settings → Developer → Install plugin from ZIP. It replaces any
 existing install, because the folder name is the same.

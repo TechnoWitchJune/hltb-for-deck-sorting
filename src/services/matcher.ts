@@ -208,7 +208,12 @@ export function similarity(query: string, candidate: string): number {
 export type MatchCandidate = {
     game_id: number;
     game_name: string;
-    profile_steam: number;
+    /**
+     * Optional because HLTB's current search endpoint stopped returning it.
+     * The appid path below is kept for the case where it comes back; see the
+     * note on profile_steam in hltbClient.
+     */
+    profile_steam?: number;
     comp_all_count: number;
 };
 
@@ -236,7 +241,11 @@ export function pickBestMatch<T extends MatchCandidate>(
     if (!candidates.length) return null;
 
     if (appId > 0) {
-        const bySteamId = candidates.find((c) => c.profile_steam === appId);
+        // Guarded against undefined as well as 0, so a row with no appid
+        // recorded cannot match a caller that passed one.
+        const bySteamId = candidates.find(
+            (c) => c.profile_steam && c.profile_steam === appId
+        );
         if (bySteamId) {
             return {
                 candidate: bySteamId,

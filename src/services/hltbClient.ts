@@ -34,7 +34,8 @@ export type GameStatsData = {
     comp_lvl_sp: number;
     comp_lvl_co: number;
     comp_lvl_mp: number;
-    comp_lvl_spd: number;
+    /** Absent from /api/search/site replies. */
+    comp_lvl_spd?: number;
     comp_main: number;
     comp_plus: number;
     comp_100: number;
@@ -54,9 +55,20 @@ export type GameStatsData = {
     review_score: number;
     count_playing: number;
     count_retired: number;
-    profile_dev: string;
+    /** Absent from /api/search/site replies. */
+    profile_dev?: string;
     profile_popular: number;
-    profile_steam: number;
+    /**
+     * HLTB's own record of the game's Steam appid.
+     *
+     * Optional because /api/search/site does not return it, where the retired
+     * /api/search did. That silently retires the matcher's strongest signal --
+     * an exact appid agreement, which needed no fuzzy title comparison at all --
+     * and leaves every match resting on title similarity. The field is kept
+     * rather than deleted because the lookup degrades to a miss on its own and
+     * costs nothing, and because HLTB may well restore it.
+     */
+    profile_steam?: number;
     profile_platform: string;
     release_world: number;
 };
@@ -72,7 +84,48 @@ export type SearchResults = {
     title: string;
 };
 
-const SEARCH_URL = 'https://howlongtobeat.com/api/search';
+const SITE_URL = 'https://howlongtobeat.com';
+
+/*
+  The search API, as the site's own frontend calls it.
+
+  `/api/search` -- what this plugin used, and what upstream still uses -- is
+  gone. It answers 200 with an HTML page, so a client that trusts the status
+  code and parses the body as JSON concludes "no results" for every game.
+
+  The current path and the handshake in front of it were read out of the site's
+  own Next.js chunks, where the search component does:
+
+      const r = await fetch(`/api/search/site/init?t=${Date.now()}`)
+      const { token } = await r.json()
+      ...
+      await fetch("/api/search/site", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-auth-token": token },
+          body: JSON.stringify(payload),
+      })
+
+  HLTB has a history of moving this path to discourage scrapers, so treat a
+  sudden run of 'unreachable' results as a sign it has moved again rather than
+  as a connectivity problem. Deriving it at runtime by downloading and grepping
+  the chunks, as some clients do, was considered and rejected: it is eleven
+  extra requests per session to guess at minified code, and it fails in a way
+  that is much harder to diagnose than a constant that needs updating.
+*/
+const SEARCH_URL = `${SITE_URL}/api/search/site`;
+const SEARCH_INIT_URL = `${SITE_URL}/api/search/site/init`;
+
+/**
+ * How this client identifies itself, and it has to be honest.
+ *
+ * Claiming to be Chrome gets the request served a bot-challenge page instead of
+ * JSON -- verified against the live site, where a spoofed browser agent was
+ * challenged and this one was not. The token from /init also embeds the agent
+ * that asked for it, so the same string has to be sent to both endpoints or the
+ * search is rejected.
+ */
+const USER_AGENT =
+    'hltb-for-deck-sorting/1.4.1 (+https://github.com/hulkrelax/hltb-for-deck)';
 
 /**
  * Minimum gap between requests to HowLongToBeat.
@@ -114,27 +167,44 @@ export function enqueue<T>(task: () => Promise<T>): Promise<T> {
     return run;
 }
 
+/*
+  The request body, matching the shape the site's own search sends.
+
+  Worth keeping aligned field for field. The endpoint validates more than it
+  used to, and the fields that are easy to assume are decoration are not: `year`
+  (not `rangeYear`), the `users` and `lists` sort categories, and `useCache` at
+  the top level are all part of what the site posts.
+
+  `size` is 20 because that is the maximum the server honours -- asking for 50
+  returns a pageSize of 20 regardless. Candidate quality therefore depends on
+  `sortCategory: 'popular'` putting the intended game on the first page, which
+  it reliably does; the matcher scores titles itself and does not care about the
+  order it receives them in.
+*/
 function searchBody(terms: string[]) {
     return {
         searchType: 'games',
         searchTerms: terms,
         searchPage: 1,
-        size: 50,
+        size: 20,
         searchOptions: {
             games: {
                 userId: 0,
                 platform: '',
-                sortCategory: 'name',
+                sortCategory: 'popular',
                 rangeCategory: 'main',
                 rangeTime: { min: 0, max: 0 },
                 gameplay: { perspective: '', flow: '', genre: '' },
+                year: '',
                 modifier: 'hide_dlc',
             },
-            users: {},
+            users: { sortCategory: 'postcount' },
+            lists: { sortCategory: 'follows' },
             filter: '',
             sort: 0,
             randomizer: 0,
         },
+        useCache: true,
     };
 }
 
@@ -150,43 +220,116 @@ export type SearchResult =
     | { reached: true; candidates: GameStatsData[] }
     | { reached: false; detail: string };
 
-/** One search request. Never throws. */
+/**
+ * The search token, held for the session.
+ *
+ * Fetched once and reused across searches, which is what the site itself does
+ * -- it inits on mount and keeps the token for every subsequent query. Doing it
+ * per search would double the request count against a rate-limited API for no
+ * benefit. The token embeds the caller's address and user agent and does
+ * expire; a 403 is the signal, and the only correct response is to re-init and
+ * retry once.
+ */
+let searchToken: string | null = null;
+
+/** Discard the cached token so the next search fetches a fresh one. */
+export function resetSearchToken() {
+    searchToken = null;
+}
+
+type TokenResult = { ok: true; token: string } | { ok: false; detail: string };
+
+async function fetchSearchToken(
+    fetchNoCors: NoCorsFetch
+): Promise<TokenResult> {
+    try {
+        // The cache-buster is what the site sends; without it an intermediate
+        // proxy can hand back a token that has already expired.
+        const res = await fetchNoCors(`${SEARCH_INIT_URL}?t=${Date.now()}`, {
+            method: 'GET',
+            headers: {
+                Accept: 'application/json',
+                'User-Agent': USER_AGENT,
+                Referer: `${SITE_URL}/`,
+            },
+        });
+        if (!res.ok) return { ok: false, detail: `init HTTP ${res.status}` };
+        const body = await res.text();
+        let parsed: { token?: unknown };
+        try {
+            parsed = JSON.parse(body) as { token?: unknown };
+        } catch {
+            return { ok: false, detail: describeNonJson(body) };
+        }
+        if (typeof parsed.token !== 'string' || !parsed.token) {
+            return { ok: false, detail: 'search init returned no token' };
+        }
+        return { ok: true, token: parsed.token };
+    } catch (error) {
+        return {
+            ok: false,
+            detail:
+                error instanceof Error ? error.message : 'search init failed',
+        };
+    }
+}
+
+/**
+ * One search request, including the token handshake in front of it.
+ *
+ * Never throws. `retrying` guards the one re-attempt allowed after a 403, so an
+ * endlessly rejected token cannot recurse.
+ */
 async function search(
     fetchNoCors: NoCorsFetch,
-    terms: string[]
+    terms: string[],
+    retrying = false
 ): Promise<SearchResult> {
+    if (!searchToken) {
+        const token = await fetchSearchToken(fetchNoCors);
+        if (!token.ok) return { reached: false, detail: token.detail };
+        searchToken = token.token;
+    }
+
     try {
         const res = await fetchNoCors(SEARCH_URL, {
             method: 'POST',
             /*
-              These mirror what the site's own search XHR sends.
+              These mirror what the site's own search XHR sends. The agent must
+              match the one /init was called with, because the token it issued
+              embeds it -- see USER_AGENT.
 
-              Inherited from upstream with two faults fixed. The User-Agent was
-              prefixed with a literal "Chrome: ", making it a malformed header
-              value, and it claimed Chrome 60 -- a 2017 build. Between them that
-              is a strong enough bot signal to be worth ruling out before
-              concluding anything about why a request was refused. There was
-              also an `Authority` header, which is not an HTTP/1.1 header at all
-              (HTTP/2 spells it `:authority` and sets it from the URL), so it
-              was only ever noise on the wire.
+              The old decky ServerAPI took a `json` option and handed back a
+              wrapper of { status, body }. @decky/api's fetchNoCors proxies the
+              request through the loader and resolves to a real Response, so the
+              body is encoded here and read back as text below.
             */
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json, text/plain, */*',
-                'Accept-Language': 'en-US,en;q=0.9',
-                Origin: 'https://howlongtobeat.com',
-                Referer: 'https://howlongtobeat.com/',
-                'User-Agent':
-                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'User-Agent': USER_AGENT,
+                Origin: SITE_URL,
+                Referer: `${SITE_URL}/`,
+                'x-auth-token': searchToken,
             },
-            /*
-              The old decky ServerAPI took a `json` option and handed back a
-              wrapper of { status, body }. @decky/api's fetchNoCors proxies the
-              request through the loader and resolves to a real Response, so the
-              body is encoded here and read back through res.json().
-            */
             body: JSON.stringify(searchBody(terms)),
         });
+
+        /*
+          403 means the token expired rather than that anything is wrong with
+          the request, which is how the site treats it too: it re-inits and
+          retries exactly once before giving up.
+        */
+        if (res.status === 403 && !retrying) {
+            searchToken = null;
+            return search(fetchNoCors, terms, true);
+        }
+        if (res.status === 429) {
+            return {
+                reached: false,
+                detail: 'rate limited by HowLongToBeat; try again in a minute',
+            };
+        }
         if (!res.ok) {
             return { reached: false, detail: `HTTP ${res.status}` };
         }
