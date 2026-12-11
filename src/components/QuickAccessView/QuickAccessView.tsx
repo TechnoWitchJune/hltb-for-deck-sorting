@@ -57,6 +57,16 @@ export const QuickAccessView = () => {
         style === 'vertical-right' ||
         style === 'vertical-left';
     const isVertical = style === 'vertical-right' || style === 'vertical-left';
+    /*
+      Padding, row spacing and the vertical nudge apply to every layout that
+      draws its own box, which is all of them except the built-in default. Only
+      the bar height is specific to the vertical bars, since it is the one
+      measurement the others do not have.
+    */
+    const hasOwnBox = isFloating;
+    // The top bar is the one layout where inline labels are an improvement
+    // rather than a widening; see the note on inlineLabels in appearance.ts.
+    const isTopBar = style === 'clean-default';
 
     const fontOptions = FONT_CHOICES.map((choice, index) => ({
         data: index,
@@ -259,7 +269,7 @@ export const QuickAccessView = () => {
                         />
                     </PanelSectionRow>
                 )}
-                {isVertical && (
+                {hasOwnBox && (
                     <PanelSectionRow>
                         <SliderField
                             label={lang('panelPadding')}
@@ -293,7 +303,7 @@ export const QuickAccessView = () => {
                         />
                     </PanelSectionRow>
                 )}
-                {isVertical && (
+                {hasOwnBox && (
                     <PanelSectionRow>
                         <SliderField
                             label={lang('rowGap')}
@@ -309,7 +319,7 @@ export const QuickAccessView = () => {
                         />
                     </PanelSectionRow>
                 )}
-                {isVertical && (
+                {hasOwnBox && (
                     <PanelSectionRow>
                         <SliderField
                             label={lang('textOffset')}
@@ -334,6 +344,18 @@ export const QuickAccessView = () => {
                             showValue={false}
                             onChange={(textOffset: number) =>
                                 setAppearance({ textOffset })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {isTopBar && (
+                    <PanelSectionRow>
+                        <ToggleField
+                            label={lang('inlineLabels')}
+                            description={lang('inlineLabelsDesc')}
+                            checked={appearance.inlineLabels}
+                            onChange={(inlineLabels: boolean) =>
+                                setAppearance({ inlineLabels })
                             }
                         />
                     </PanelSectionRow>

@@ -22,14 +22,25 @@ export default (
     padding-top: 5px;
 }
 
+/*
+  The bar across the top of the content, above the artwork.
+
+  Anchored by its bottom edge rather than by the top-and-fixed-height it
+  used to carry. Those two numbers had to agree with each other and with the
+  height of the text inside, so the moment the padding became adjustable -- or
+  the labels could sit inline and make the bar shorter -- a fixed height either
+  clipped the content or left a band of empty fill under it. Anchoring the
+  bottom edge to the top of the wrapper puts it in the same place while letting
+  the height follow the content.
+*/
 .hltb-info-clean-default {
     background: var(--hltb-background, rgba(14, 20, 27, 0.5));
     position: absolute;
     border: none;
-    padding-top: 0px;
-    top: -40px;
-    height: 40px;
+    bottom: 100%;
     width: 100%;
+    box-sizing: border-box;
+    padding: var(--hltb-padding, 6px) 0;
 }
 
 .hltb-info-absolute {
@@ -45,6 +56,8 @@ export default (
     width: fit-content;
     height: fit-content;
     border: none;
+    box-sizing: border-box;
+    padding: var(--hltb-padding, 0px);
 }
 
 .hltb-info-clean-left {
@@ -110,9 +123,51 @@ export default (
     flex: 0 1 auto;
 }
 
+/*
+  A column, as a real flex one rather than the block display with a stray
+  flex-direction it used to be -- which did nothing, and meant the gap had
+  nothing to act on. That is what lets the row-spacing and offset controls work here as
+  well as in the vertical bars.
+*/
 .hltb-info-clean ul {
-    display: block;
+    display: flex;
     flex-direction: column;
+    align-items: stretch;
+    flex: 0 0 auto;
+    gap: var(--hltb-row-gap, 2px);
+    padding: 0;
+    margin: 0;
+    transform: translateY(var(--hltb-text-offset, 0px));
+}
+
+/*
+  The top bar is a row, so the spacing control separates the four stats.
+
+  The horizontal inset is kept at the 35px this layout always had: the padding
+  setting drives the bar's height here, and spending it on the sides as well
+  would let the outermost stats drift to the screen edges at a low value.
+*/
+.hltb-info-clean-default ul {
+    gap: var(--hltb-row-gap, 2px);
+    padding: 0 35px;
+    margin: 0;
+    transform: translateY(var(--hltb-text-offset, 0px));
+}
+
+/*
+  Value and label on one line, instead of the label sitting under the value.
+
+  Only reachable from the default top bar, where the stats are side by side and
+  the stacking is what makes the bar tall. The per-row display is also set
+  inline from GameStats, so that value has to agree with this -- see the note
+  on rowDisplay there.
+*/
+.hltb-inline-labels ul li {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
 }
 
 /*

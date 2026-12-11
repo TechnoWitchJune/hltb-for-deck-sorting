@@ -43,6 +43,8 @@
     "textOffsetCentred": "Centred",
     "textOffsetUp": "up",
     "textOffsetDown": "down",
+    "inlineLabels": "Labels on the same line",
+    "inlineLabelsDesc": "Shows \"12.5 hours MAIN STORY\" on one line, making the bar shorter.",
     "inheritWhenEmpty": "Leave empty to match the Steam interface.",
     "resetAppearance": "Reset appearance",
     "hltbLibrary": "Sort library by playtime",

@@ -100,19 +100,26 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
             : 'hltb-details-btn-clean';
     const isVertical =
         hltbStyle === 'vertical-right' || hltbStyle === 'vertical-left';
+    /*
+      Inline labels are only offered on the top bar, so the class is only
+      applied there -- a stored `true` must not leak into a layout whose control
+      for it is hidden, or the setting becomes invisible and unexplainable.
+    */
+    const inlineLabels =
+        hltbStyle === 'clean-default' && appearance.inlineLabels;
 
     /*
       The per-stat rows carry their visibility inline, which overrides the
       stylesheet -- so this is also what decides their layout, and it has to
-      agree with the sheet rather than fight it.
+      agree with the sheet rather than fight it. Getting this wrong is silent:
+      the CSS looks right and simply never applies.
 
-      'block' in every style now that the vertical rows stack their value over
-      their label instead of sitting on one line. While they were flex rows this
-      returned 'flex' for them, and setting 'block' here was what would collapse
-      the two back together; that is no longer the case, and the vertical rules
-      in style.tsx now expect block.
+      'block' stacks the value over the label, which is what every layout wants
+      by default. 'flex' is for the inline-label option, matching
+      .hltb-inline-labels in style.tsx.
     */
-    const rowDisplay = (show: boolean) => (show ? 'block' : 'none');
+    const rowDisplay = (show: boolean) =>
+        show ? (inlineLabels ? 'flex' : 'block') : 'none';
 
     return (
         <div
@@ -126,7 +133,9 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
         >
             {style}
             <div
-                className={`${baseClass} ${hltbInfoStyle} ${hltbInfoPosition}`}
+                className={`${baseClass} ${hltbInfoStyle} ${hltbInfoPosition} ${
+                    inlineLabels ? 'hltb-inline-labels' : ''
+                }`}
             >
                 <ul
                     style={

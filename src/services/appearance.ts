@@ -47,6 +47,16 @@ export type HLTBAppearance = {
      */
     textOffset: number;
     /**
+     * Put each value and its label on one line instead of stacking them.
+     *
+     * Offered for the default bar across the top, where the four stats sit side
+     * by side and the bar's height is what the stacking costs. The floating
+     * layouts are a narrow column, where the same change would widen them over
+     * the artwork -- which is the trade the vertical bars were deliberately
+     * moved away from -- so the control is not shown for those.
+     */
+    inlineLabels: boolean;
+    /**
      * Height of the vertical bar, as a percentage of screen height.
      *
      * The bar is anchored upwards from the point this plugin is spliced into
@@ -72,6 +82,7 @@ export const DEFAULT_APPEARANCE: HLTBAppearance = {
     padding: 14,
     rowGap: 2,
     textOffset: 0,
+    inlineLabels: false,
     /*
       55 matches the offset upstream's floating layouts use to sit on the art,
       which is the one measurement of Steam's app page this project has that was
