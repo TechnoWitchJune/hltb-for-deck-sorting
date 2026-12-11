@@ -103,12 +103,16 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
 
     /*
       The per-stat rows carry their visibility inline, which overrides the
-      stylesheet. In the vertical layout each row is itself a flex container, so
-      a hardcoded 'block' here would collapse the value/label row back onto one
-      line.
+      stylesheet -- so this is also what decides their layout, and it has to
+      agree with the sheet rather than fight it.
+
+      'block' in every style now that the vertical rows stack their value over
+      their label instead of sitting on one line. While they were flex rows this
+      returned 'flex' for them, and setting 'block' here was what would collapse
+      the two back together; that is no longer the case, and the vertical rules
+      in style.tsx now expect block.
     */
-    const rowDisplay = (show: boolean) =>
-        show ? (isVertical ? 'flex' : 'block') : 'none';
+    const rowDisplay = (show: boolean) => (show ? 'block' : 'none');
 
     return (
         <div

@@ -5,7 +5,7 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase6-collections-and-totals.zip` | Everything so far, plus filtering the sort page by Steam collection and a totals footnote. **Install this one.** |
+| `phase7-narrow-vertical-bar.zip` | Everything so far, plus the vertical bar stacking each value over its label instead of spreading them across one line. **Install this one.** |
 
 The collection dropdown appears on the sort/filter page only if you have your
 own Steam collections, and lists each with its game count. Pick one and sort by

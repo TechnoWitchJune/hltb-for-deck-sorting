@@ -137,17 +137,28 @@ export default (
 }
 
 /*
-  Each row reads as "12.5 hours   MAIN STORY": the number leads because that is
-  what is being compared, and the label is pushed to the far edge so a column
-  of rows lines up on both sides.
+  Each row stacks as "12.5 hours" over "MAIN STORY", the way the clean layouts
+  already do.
+
+  These used to sit on one line with the label pushed to the far edge, which
+  lined the column up on both sides but made the bar as wide as the longest
+  value and label combined -- a lot of game art covered to say very little. Two
+  short lines are narrower than one long one, and the bar is sized by its
+  content, so stacking roughly halves it.
+
+  nowrap matters more here than it looks: the whole point is a narrow bar, and
+  without it the browser would take that as licence to break "12.5 hours" or
+  "MAIN + EXTRAS" across lines to make the bar narrower still.
 */
 .hltb-info-vertical ul li {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 14px;
+    display: block;
     text-align: right;
     white-space: nowrap;
+}
+
+/* Text hugs the edge the bar is anchored to. */
+.hltb-info-vertical-left ul li {
+    text-align: left;
 }
 
 .hltb-info p {
