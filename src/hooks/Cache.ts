@@ -3,6 +3,13 @@ import { HLTBStyle } from './useStyle';
 import { HLTBOverride, HLTBStats, hydrateStats } from './GameInfoData';
 import { StatPreferences } from './useStatPreferences';
 import { HLTBAppearance, DEFAULT_APPEARANCE } from '../services/appearance';
+import {
+    notifyCacheChange as notify,
+    subscribeToCache,
+} from '../services/cacheEvents';
+
+// Re-exported so callers keep importing their storage concerns from one place.
+export { subscribeToCache };
 
 /**
  * Deliberately still the original plugin's database name, even though this fork
@@ -46,6 +53,7 @@ localforage.config({
 
 export async function updateCache<T>(key: string, value: T) {
     await localforage.setItem(key, value);
+    notify(key);
 }
 
 export async function getCache<T>(key: string): Promise<T | null> {
@@ -81,6 +89,7 @@ export async function setShowHide(appId: string) {
     if (stats) {
         stats.showStats = !stats.showStats;
         await localforage.setItem(appId, stats);
+        notify(appId);
     }
 }
 
@@ -147,6 +156,7 @@ export async function setOverride(
         }
     }
     await localforage.setItem(overridesKey, overrides);
+    notify(overridesKey);
     return overrides;
 }
 
@@ -162,11 +172,14 @@ export async function setOverride(
 export const clearCache = async () => {
     const appIds = await getCachedAppIds();
     await Promise.all(appIds.map((appId) => localforage.removeItem(appId)));
+    for (const appId of appIds) notify(appId);
 };
 
 /** Clear everything, preferences included. Separate so it cannot happen by accident. */
 export const clearEverything = async () => {
+    const appIds = await getCachedAppIds();
     await localforage.clear();
+    for (const key of [...appIds, ...PRESERVED_KEYS]) notify(key);
 };
 
 export { PRESERVED_KEYS };

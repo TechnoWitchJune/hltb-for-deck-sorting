@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { getPreference, getStyle } from './Cache';
+import { getPreference, getStyle, hideDetailsKey, styleKey } from './Cache';
+import { useCachedSetting } from './useCachedSetting';
 
 export type HLTBStyle =
     | 'default'
@@ -11,26 +11,14 @@ export type HLTBStyle =
     | 'vertical-left'
     | null;
 
-export const useStyle = () => {
-    const [style, setStyle] = useState<HLTBStyle>(null);
-    useEffect(() => {
-        const getData = async () => {
-            setStyle(await getStyle());
-        };
-        getData();
-    }, []);
+export const useStyle = () =>
+    /*
+      null until the stored value arrives, which the stats block relies on: it
+      renders the hidden 'hltb-info-absolute' class while the style is unknown,
+      so the panel does not flash in the default layout before settling into the
+      chosen one.
+    */
+    useCachedSetting<HLTBStyle>(styleKey, getStyle, null);
 
-    return style;
-};
-
-export const usePreference = () => {
-    const [pref, setPref] = useState<boolean>(false);
-    useEffect(() => {
-        const getData = async () => {
-            setPref(await getPreference());
-        };
-        getData();
-    }, []);
-
-    return pref;
-};
+export const usePreference = () =>
+    useCachedSetting<boolean>(hideDetailsKey, getPreference, false);

@@ -5,7 +5,7 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase7-narrow-vertical-bar.zip` | Everything so far, plus the vertical bar stacking each value over its label instead of spreading them across one line. **Install this one.** |
+| `phase8-live-settings.zip` | Everything so far, plus settings that take effect on the game page as you change them, with no reload. **Install this one.** |
 
 The collection dropdown appears on the sort/filter page only if you have your
 own Steam collections, and lists each with its game count. Pick one and sort by

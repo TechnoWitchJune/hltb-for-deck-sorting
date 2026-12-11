@@ -314,6 +314,65 @@ check('duplicate and invalid appids are dropped', () => {
     assert.deepStrictEqual(got[0].appIds, [5, 6]);
 });
 
+// ------------------------------------------------- cache change events
+
+/*
+  The channel that makes a settings change visible without reloading the game
+  page. The stats block and the Quick Access panel are separate React trees, so
+  this emitter is the only thing connecting a write in one to a re-read in the
+  other.
+*/
+
+check('a subscriber hears the key that changed', () => {
+    c.resetCacheListeners();
+    const heard = [];
+    const off = c.subscribeToCache((key) => heard.push(key));
+    c.notifyCacheChange('hltb-style');
+    c.notifyCacheChange('hltb-appearance');
+    off();
+    c.notifyCacheChange('hltb-style');
+    assert.deepStrictEqual(heard, ['hltb-style', 'hltb-appearance']);
+});
+
+check('unsubscribing actually detaches', () => {
+    c.resetCacheListeners();
+    const off = c.subscribeToCache(() => {});
+    assert.strictEqual(c.cacheListenerCount(), 1);
+    off();
+    assert.strictEqual(c.cacheListenerCount(), 0);
+    // Called twice by a double cleanup, which React can do; must not throw or
+    // remove somebody else's listener.
+    off();
+    assert.strictEqual(c.cacheListenerCount(), 0);
+});
+
+check('a throwing subscriber does not stop the others', () => {
+    c.resetCacheListeners();
+    const heard = [];
+    c.subscribeToCache(() => {
+        throw new Error('broken subscriber');
+    });
+    c.subscribeToCache((key) => heard.push(key));
+    assert.doesNotThrow(() => c.notifyCacheChange('hltb-style'));
+    assert.deepStrictEqual(heard, ['hltb-style']);
+});
+
+check('a subscriber that unsubscribes itself mid-notify is safe', () => {
+    // A React effect cleanup can run in response to a state update caused by
+    // the notification, which mutates the set while it is being iterated.
+    c.resetCacheListeners();
+    const heard = [];
+    const off = c.subscribeToCache((key) => {
+        heard.push(key);
+        off();
+    });
+    c.subscribeToCache((key) => heard.push(`second:${key}`));
+    assert.doesNotThrow(() => c.notifyCacheChange('hltb-style'));
+    assert.deepStrictEqual(heard, ['hltb-style', 'second:hltb-style']);
+    assert.strictEqual(c.cacheListenerCount(), 1);
+    c.resetCacheListeners();
+});
+
 if (failures.length) {
     console.log(`FAIL: ${failures.length} check(s) failed\n`);
     for (const failure of failures) console.log(`  - ${failure}`);

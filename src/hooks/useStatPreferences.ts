@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { getStatPreferences, statPreferencesKey, updateCache } from './Cache';
+import { useCachedSetting } from './useCachedSetting';
 
 export type StatPreferences = {
     showMain: boolean;
@@ -16,33 +16,37 @@ export const DEFAULT_STAT_PREFERENCES: StatPreferences = {
 };
 
 /**
- * Read-only view, for the stats block itself.
+ * Merged with the defaults so a toggle added in a later version does not read
+ * back as undefined. Module-level because useCachedSetting needs a stable
+ * reference.
+ */
+const readStatPreferences = async (): Promise<StatPreferences> => ({
+    ...DEFAULT_STAT_PREFERENCES,
+    ...((await getStatPreferences()) ?? {}),
+});
+
+/**
+ * The stat toggles, shared by the settings panel and the stats block.
  *
- * Also returns `setPreferences` so a settings screen can persist a change and
- * re-render from the same state. The toggles previously assigned straight onto
- * this object -- `preferences.showMain = !preferences.showMain` -- which saved
- * the new value but left the state reference unchanged, so the switch did not
- * move until the panel was reopened.
+ * The stored value is the only state. An earlier version kept a local copy and
+ * updated it optimistically alongside the write, which is a divergence waiting
+ * to happen -- and before that it mutated the state object in place
+ * (`preferences.showMain = !preferences.showMain`), which saved the new value
+ * but left the reference unchanged, so the switch did not move until the panel
+ * was reopened. Writing and then re-reading through the cache's change
+ * notification keeps one source of truth and updates both trees at once, at the
+ * cost of an IndexedDB round trip per toggle.
  */
 export const useStatPreferences = () => {
-    const [statPrefs, setStatPrefs] = useState<StatPreferences>(
+    const preferences = useCachedSetting<StatPreferences>(
+        statPreferencesKey,
+        readStatPreferences,
         DEFAULT_STAT_PREFERENCES
     );
-    useEffect(() => {
-        const getData = async () => {
-            const prefs = await getStatPreferences();
-            if (prefs !== null) setStatPrefs({ ...prefs });
-        };
-        getData();
-    }, []);
 
     const setPreferences = (patch: Partial<StatPreferences>) => {
-        setStatPrefs((current) => {
-            const next = { ...current, ...patch };
-            void updateCache(statPreferencesKey, next);
-            return next;
-        });
+        void updateCache(statPreferencesKey, { ...preferences, ...patch });
     };
 
-    return { ...statPrefs, setPreferences };
+    return { ...preferences, setPreferences };
 };
