@@ -86,6 +86,7 @@
     "rowArtIcon": "Icons",
     "rowArtCapsule": "Capsules",
     "rowArtNone": "No artwork",
+    "topPadding": "Space below the header",
     "minHours": "At least",
     "maxHours": "At most",
     "noUpperLimit": "No upper limit",

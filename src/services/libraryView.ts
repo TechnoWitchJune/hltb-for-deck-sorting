@@ -25,12 +25,25 @@ export type RowArt =
 
 export type LibraryView = {
     rowArt: RowArt;
+    /**
+     * Space left at the top of the page for Steam's header, in px.
+     *
+     * A setting rather than a measurement. This was first derived from the
+     * header height Steam publishes on its tabbed-page class module, which did
+     * not clear the header on a real device -- so the number is now simply
+     * stated, and adjustable, because the overlay's real height is not
+     * something a plugin can see and getting it wrong hides the first control
+     * on the page.
+     */
+    topPadding: number;
 };
 
 export const DEFAULT_LIBRARY_VIEW: LibraryView = {
     // The icon costs almost no row height while making the list scannable,
     // which is the better default for a page meant for picking a game.
     rowArt: 'icon',
+    // Generous on purpose: too much leaves a gap, too little hides a control.
+    topPadding: 110,
 };
 
 /** Pixel size of the art slot, so the row and the image agree on one source. */

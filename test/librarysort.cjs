@@ -392,9 +392,10 @@ check('art comes back from the appStore getters', () => {
         },
         () => s.getAppArt(7)
     );
-    // Cached landscape wins: it is already on disk, so it needs neither the
+    assert.deepStrictEqual(got.iconUrls, ['icon-7']);
+    // Cached landscape leads: it is already on disk, so it needs neither the
     // network nor the store assets to have been fetched.
-    assert.deepStrictEqual(got, { iconUrl: 'icon-7', capsuleUrl: 'cached-7' });
+    assert.deepStrictEqual(got.capsuleUrls, ['cached-7', 'live-7']);
 });
 
 check('an empty string falls through to the next getter', () => {
@@ -407,8 +408,8 @@ check('an empty string falls through to the next getter', () => {
         },
         () => s.getAppArt(7)
     );
-    assert.strictEqual(got.capsuleUrl, 'live');
-    assert.strictEqual(got.iconUrl, null);
+    assert.strictEqual(got.capsuleUrls[0], 'live');
+    assert.deepStrictEqual(got.iconUrls, []);
 });
 
 check('a throwing getter is skipped rather than fatal', () => {
@@ -422,7 +423,7 @@ check('a throwing getter is skipped rather than fatal', () => {
         },
         () => s.getAppArt(7)
     );
-    assert.strictEqual(got.capsuleUrl, 'live');
+    assert.strictEqual(got.capsuleUrls[0], 'live');
 });
 
 check('an array of custom art is accepted, newest first', () => {
@@ -438,7 +439,7 @@ check('an array of custom art is accepted, newest first', () => {
         },
         () => s.getAppArt(7)
     );
-    assert.strictEqual(got.capsuleUrl, 'newest');
+    assert.strictEqual(got.capsuleUrls[0], 'newest');
 });
 
 check('an empty array falls through rather than counting as art', () => {
@@ -450,7 +451,7 @@ check('an empty array falls through rather than counting as art', () => {
         },
         () => s.getAppArt(7)
     );
-    assert.strictEqual(got.capsuleUrl, 'cached');
+    assert.strictEqual(got.capsuleUrls[0], 'cached');
 });
 
 check('an array of blanks falls through too', () => {
@@ -462,7 +463,7 @@ check('an array of blanks falls through too', () => {
         },
         () => s.getAppArt(7)
     );
-    assert.strictEqual(got.capsuleUrl, 'live');
+    assert.strictEqual(got.capsuleUrls[0], 'live');
 });
 
 check('a vertical capsule is a last resort, not a first choice', () => {
@@ -475,7 +476,7 @@ check('a vertical capsule is a last resort, not a first choice', () => {
         },
         () => s.getAppArt(7)
     );
-    assert.strictEqual(got.capsuleUrl, 'landscape');
+    assert.strictEqual(got.capsuleUrls[0], 'landscape');
 });
 
 check('vertical art is used when there is no wide art at all', () => {
@@ -486,11 +487,90 @@ check('vertical art is used when there is no wide art at all', () => {
         },
         () => s.getAppArt(7)
     );
-    assert.strictEqual(got.capsuleUrl, 'portrait');
+    assert.strictEqual(got.capsuleUrls[0], 'portrait');
+});
+
+check("a user's own art leads, ahead of Steam's official art", () => {
+    /*
+      The fix for non-Steam games showing nothing. Their official art getters
+      answer -- with a URL that does not load -- and taking the first answer
+      put that in front of the artwork the user had actually set.
+    */
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({}),
+            GetCustomVerticalCapsuleURLs: () => ['mine'],
+            GetCachedLandscapeImageURLForApp: () => 'official',
+        },
+        () => s.getAppArt(7)
+    );
+    assert.deepStrictEqual(got.capsuleUrls, ['mine', 'official']);
+});
+
+check('every candidate is kept, so a dead URL can be walked past', () => {
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({}),
+            GetCachedLandscapeImageURLForApp: () => 'first',
+            GetLandscapeImageURLForApp: () => 'second',
+            GetVerticalCapsuleURLForApp: () => 'third',
+        },
+        () => s.getAppArt(7)
+    );
+    assert.deepStrictEqual(got.capsuleUrls, ['first', 'second', 'third']);
+});
+
+check('the same cached file offered twice is listed once', () => {
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({}),
+            GetCachedLandscapeImageURLForApp: () => 'same',
+            GetLandscapeImageURLForApp: () => 'same',
+        },
+        () => s.getAppArt(7)
+    );
+    assert.deepStrictEqual(got.capsuleUrls, ['same']);
+});
+
+check("a shortcut's base64 icon becomes a data URL", () => {
+    // Shortcuts have no icon on Steam's CDN, so GetIconURLForApp is empty for
+    // them and the icon arrives on the overview instead.
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({
+                icon_data: 'QUJD',
+                icon_data_format: 'jpg',
+            }),
+        },
+        () => s.getAppArt(7)
+    );
+    assert.deepStrictEqual(got.iconUrls, ['data:image/jpg;base64,QUJD']);
+});
+
+check('a shortcut icon with no stated format is assumed to be png', () => {
+    const got = withAppStore(
+        { GetAppOverviewByAppID: () => ({ icon_data: 'QUJD' }) },
+        () => s.getAppArt(7)
+    );
+    assert.deepStrictEqual(got.iconUrls, ['data:image/png;base64,QUJD']);
+});
+
+check('a real icon URL is preferred over the base64 fallback', () => {
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({ icon_data: 'QUJD' }),
+            GetIconURLForApp: () => 'icon-url',
+        },
+        () => s.getAppArt(7)
+    );
+    assert.deepStrictEqual(got.iconUrls, [
+        'icon-url',
+        'data:image/png;base64,QUJD',
+    ]);
 });
 
 check('a missing or malformed appStore yields no art', () => {
-    const none = { iconUrl: null, capsuleUrl: null };
+    const none = { iconUrls: [], capsuleUrls: [] };
     assert.deepStrictEqual(withAppStore(undefined, () => s.getAppArt(7)), none);
     assert.deepStrictEqual(withAppStore({}, () => s.getAppArt(7)), none);
     assert.deepStrictEqual(
@@ -540,7 +620,7 @@ check('app details supply capsule art when the getters have none', () => {
                 () => s.getAppArt(7)
             )
     );
-    assert.strictEqual(got.capsuleUrl, 'from-details');
+    assert.strictEqual(got.capsuleUrls[0], 'from-details');
 });
 
 check('the hero image stands in when there is no capsule in details', () => {
@@ -556,7 +636,7 @@ check('the hero image stands in when there is no capsule in details', () => {
                 () => s.getAppArt(7)
             )
     );
-    assert.strictEqual(got.capsuleUrl, 'hero');
+    assert.strictEqual(got.capsuleUrls[0], 'hero');
 });
 
 check('details are never preferred over the landscape getters', () => {
@@ -575,7 +655,7 @@ check('details are never preferred over the landscape getters', () => {
                 () => s.getAppArt(7)
             )
     );
-    assert.strictEqual(got.capsuleUrl, 'cached');
+    assert.strictEqual(got.capsuleUrls[0], 'cached');
 });
 
 check('an unloaded or throwing details store is not fatal', () => {
@@ -598,7 +678,7 @@ check('an unloaded or throwing details store is not fatal', () => {
                 () => s.getAppArt(7)
             )
         );
-        assert.strictEqual(got.capsuleUrl, null);
+        assert.deepStrictEqual(got.capsuleUrls, []);
     }
 });
 
@@ -613,12 +693,12 @@ check('an invalid appid is rejected without touching the store', () => {
         },
         () => {
             assert.deepStrictEqual(s.getAppArt(0), {
-                iconUrl: null,
-                capsuleUrl: null,
+                iconUrls: [],
+                capsuleUrls: [],
             });
             assert.deepStrictEqual(s.getAppArt(NaN), {
-                iconUrl: null,
-                capsuleUrl: null,
+                iconUrls: [],
+                capsuleUrls: [],
             });
         }
     );

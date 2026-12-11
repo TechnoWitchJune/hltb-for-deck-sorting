@@ -14,15 +14,25 @@
  * uses.
  */
 
-/** What this plugin needs from Steam's art for one game. */
+/**
+ * What this plugin needs from Steam's art for one game.
+ *
+ * Ordered candidates rather than one chosen URL. Picking the first non-empty
+ * answer was not enough: some getters return a URL that exists but does not
+ * load -- a placeholder, or art for an appid the client has not cached -- and
+ * taking it blocked the good candidate behind it. That showed up as non-Steam
+ * games with custom artwork displaying nothing at all, because their official
+ * art getters answered first and answered uselessly. The row walks the list
+ * and keeps going when an image fails.
+ */
 export type AppArt = {
-    /** Small square icon. Present for most Steam games and many shortcuts. */
-    iconUrl: string | null;
-    /** Wide header-shaped image, for the capsule row mode. */
-    capsuleUrl: string | null;
+    /** Square icons, best first. */
+    iconUrls: string[];
+    /** Wide images for the capsule row mode, best first. */
+    capsuleUrls: string[];
 };
 
-const NO_ART: AppArt = { iconUrl: null, capsuleUrl: null };
+const NO_ART: AppArt = { iconUrls: [], capsuleUrls: [] };
 
 /*
   The getters take the overview object rather than an appid, and
@@ -40,7 +50,7 @@ type ArtStore = {
       alone and produced no capsule art at all on a real client, so the net is
       cast much wider now: user-supplied art, then the landscape pair, then the
       hero image, then the vertical capsules as a last resort. Several of these
-      return an array rather than a string -- see firstUrl.
+      return an array rather than a string -- see allUrls.
     */
     GetCustomLandcapeImageURLs?: (app: unknown) => unknown;
     GetCachedLandscapeImageURLForApp?: (app: unknown) => unknown;
@@ -83,17 +93,23 @@ function asUrl(value: unknown): string | null {
 }
 
 /**
- * Try each getter in turn, ignoring any that is absent or throws.
+ * Collect every URL these getters offer, in the order asked for.
  *
  * Steam returns '' rather than null for art it does not have, and a missing
- * method is entirely possible on a client build that moved things, so both have
- * to fall through to the next candidate rather than being treated as an answer.
+ * method is entirely possible on a client build that moved things, so both are
+ * skipped rather than treated as answers. Duplicates are dropped because
+ * several getters legitimately return the same cached file.
  */
-function firstUrl(
+function allUrls(
     store: ArtStore,
     overview: unknown,
     getters: (keyof ArtStore)[]
-): string | null {
+): string[] {
+    const out: string[] = [];
+    const push = (value: unknown) => {
+        const url = asUrl(value);
+        if (url && !out.includes(url)) out.push(url);
+    };
     for (const name of getters) {
         const getter = store[name];
         if (typeof getter !== 'function') continue;
@@ -105,32 +121,59 @@ function firstUrl(
               Treating only strings as answers is what made every custom-art
               game fall through to nothing.
             */
-            if (Array.isArray(result)) {
-                for (const entry of result) {
-                    const url = asUrl(entry);
-                    if (url) return url;
-                }
-                continue;
-            }
-            const url = asUrl(result);
-            if (url) return url;
+            if (Array.isArray(result)) result.forEach(push);
+            else push(result);
         } catch {
             // This getter is unusable on this client; try the next.
         }
     }
-    return null;
+    return out;
 }
 
 /** Wide art from Steam's resolved app details, if details are loaded. */
-function detailsCapsule(appId: number): string | null {
+function detailsCapsules(appId: number): string[] {
     try {
         const assets =
             globalThis.appDetailsStore?.GetAppDetails?.(appId)?.libraryAssets;
-        if (!assets) return null;
-        return asUrl(assets.strCapsuleImage) ?? asUrl(assets.strHeroImage);
+        if (!assets) return [];
+        return [
+            asUrl(assets.strCapsuleImage),
+            asUrl(assets.strHeroImage),
+        ].filter((url): url is string => !!url);
     } catch {
+        return [];
+    }
+}
+
+/**
+ * A non-Steam shortcut's icon, as a data URL built from the overview.
+ *
+ * Shortcuts have no icon on Steam's CDN, so the icon a user picked arrives as
+ * base64 on the overview instead of as a URL -- which is why GetIconURLForApp
+ * comes back empty for them and they showed no icon at all. The client only
+ * populates those fields on request, so one is fired off when they are absent:
+ * it resolves nothing now, but it means the icon is there the next time this
+ * row is drawn.
+ */
+function shortcutIconUrl(appId: number, overview: unknown): string | null {
+    const raw = overview as {
+        icon_data?: unknown;
+        icon_data_format?: unknown;
+    } | null;
+    const data = typeof raw?.icon_data === 'string' ? raw.icon_data : '';
+    if (!data) {
+        try {
+            globalThis.SteamClient?.Apps?.RequestIconDataForApp?.(appId);
+        } catch {
+            // Not available on this client; the icon simply stays absent.
+        }
         return null;
     }
+    const format =
+        typeof raw?.icon_data_format === 'string' && raw.icon_data_format
+            ? raw.icon_data_format
+            : 'png';
+    return `data:image/${format};base64,${data}`;
 }
 
 /*
@@ -182,21 +225,33 @@ function resolveAppArt(appId: number): AppArt {
       poor but still more recognisable than an empty box.
     */
     return {
-        iconUrl: firstUrl(store, overview, ['GetIconURLForApp']),
-        capsuleUrl:
-            firstUrl(store, overview, [
+        iconUrls: [
+            ...allUrls(store, overview, ['GetIconURLForApp']),
+            // Last, so a real icon URL wins, but present so shortcuts have one.
+            ...[shortcutIconUrl(appId, overview)].filter(
+                (url): url is string => !!url
+            ),
+        ],
+        capsuleUrls: [
+            // The user's own art first: they chose it, and for a non-Steam
+            // game it is usually the only art that exists.
+            ...allUrls(store, overview, [
                 'GetCustomLandcapeImageURLs',
+                'GetCustomHeroImageURLs',
+                'GetCustomVerticalCapsuleURLs',
+            ]),
+            ...allUrls(store, overview, [
                 'GetCachedLandscapeImageURLForApp',
                 'GetLandscapeImageURLForApp',
-                'GetCustomHeroImageURLs',
-            ]) ??
-            detailsCapsule(appId) ??
-            firstUrl(store, overview, [
-                'GetCustomVerticalCapsuleURLs',
+            ]),
+            ...detailsCapsules(appId),
+            // Portrait art is cropped hard in a wide slot, so it goes last.
+            ...allUrls(store, overview, [
                 'GetCachedVerticalImageURLForApp',
                 'GetVerticalCapsuleURLForApp',
                 'GetPregeneratedVerticalCapsuleForApp',
             ]),
+        ],
     };
 }
 

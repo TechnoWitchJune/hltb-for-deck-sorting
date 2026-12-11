@@ -5,7 +5,6 @@ import {
     Focusable,
     PanelSection,
     PanelSectionRow,
-    gamepadTabbedPageClasses,
     scrollClasses,
     SliderField,
     TextField,
@@ -59,36 +58,6 @@ function resolveScrollClassName(): string {
 }
 
 const scrollClassName = resolveScrollClassName();
-
-/**
- * Room to leave at the top for Steam's own header, which overlays this page.
- *
- * Steam publishes the height as a value on its tabbed-page class module --
- * keys like `headerHeight` there are CSS lengths rather than class names -- so
- * the real number is used when it is readable and a measured-by-eye default
- * when it is not. Hardcoding 40px alone would be wrong the moment the header
- * changes or the window is a different size.
- *
- * Validated as a length rather than trusted: this is the same
- * sniff-the-minified-modules lookup as the scroll classes, so it can return a
- * class name, undefined, or something else entirely.
- */
-function resolveHeaderHeight(): string {
-    const FALLBACK = '48px';
-    try {
-        const value = gamepadTabbedPageClasses?.headerHeight;
-        if (typeof value !== 'string') return FALLBACK;
-        // A CSS length, e.g. "40px" or "2.5rem". Anything else -- most likely a
-        // generated class name -- is not usable as a size.
-        return /^\d+(\.\d+)?(px|rem|em|vh)$/.test(value.trim())
-            ? value.trim()
-            : FALLBACK;
-    } catch {
-        return FALLBACK;
-    }
-}
-
-const headerHeight = resolveHeaderHeight();
 
 /*
   Vertical breathing room under a row of bare Dropdowns.
@@ -199,11 +168,13 @@ export const LibraryPage = () => {
                 overflowY: 'scroll',
                 margin: '0 1.5em',
                 /*
-                  Steam's header overlays this route, so the first control was
-                  sitting underneath it. The extra 8px is breathing room rather
-                  than part of the measurement.
+                  Steam's header overlays this route, so without this the first
+                  control sits underneath it. Adjustable because the overlay's
+                  height is not something a plugin can measure -- deriving it
+                  from the height Steam publishes was tried and did not clear
+                  it. See topPadding in services/libraryView.
                 */
-                paddingTop: `calc(${headerHeight} + 8px)`,
+                paddingTop: view.topPadding,
                 paddingBottom: '2em',
             }}
         >
@@ -277,6 +248,23 @@ export const LibraryPage = () => {
                             strDefaultLabel={lang('rowArt')}
                         />
                     </Focusable>
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <SliderField
+                        label={lang('topPadding')}
+                        description={`${view.topPadding}px`}
+                        value={view.topPadding}
+                        min={0}
+                        max={240}
+                        step={5}
+                        showValue={false}
+                        onChange={(topPadding: number) =>
+                            void updateCache(libraryViewKey, {
+                                ...view,
+                                topPadding,
+                            })
+                        }
+                    />
                 </PanelSectionRow>
                 {collections.length > 0 && (
                     <PanelSectionRow>

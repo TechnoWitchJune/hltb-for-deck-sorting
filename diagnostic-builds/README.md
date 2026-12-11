@@ -5,7 +5,11 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase14-playbar-extras.zip` | Everything so far, plus play-bar extras: swap the label and time, separate spacing controls, a HowLongToBeat wordmark, and a clock icon. **Install this one.** |
+| `phase15-header-and-shortcut-art.zip` | Everything so far, plus an adjustable gap below Steam's header and artwork for non-Steam games. **Install this one.** |
+
+The sort page now has a **Space below the header** slider, defaulting to 110px.
+Deriving that from the height Steam publishes was tried and did not clear the
+header, so it is simply a number you can set.
 
 Two notes on the play bar. The wordmark is an *approximation* of HLTB's logo —
 their real one is a branded asset in a licensed typeface, and a plugin bundle

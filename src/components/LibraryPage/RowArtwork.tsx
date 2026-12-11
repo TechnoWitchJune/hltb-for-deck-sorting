@@ -22,13 +22,25 @@ type RowArtworkProps = {
  * not reflow the rows under the user's thumb.
  */
 export const RowArtwork = ({ appId, mode }: RowArtworkProps) => {
-    const [failed, setFailed] = useState(false);
+    /*
+      Which candidate is being shown, not whether one failed.
+
+      Some of Steam's getters return a URL that exists but does not load, and
+      stopping at the first failure meant a game whose good artwork sat behind
+      one of those showed nothing -- which is what non-Steam games with custom
+      art were hitting. Advancing on error walks past them.
+
+      Keyed per row by React, and the list is stable for an appid, so the index
+      cannot drift onto a different game's artwork.
+    */
+    const [attempt, setAttempt] = useState(0);
 
     if (mode === 'none') return null;
 
     const { width, height } = ROW_ART_SIZE[mode];
     const art = getAppArt(appId);
-    const src = mode === 'capsule' ? art.capsuleUrl : art.iconUrl;
+    const candidates = mode === 'capsule' ? art.capsuleUrls : art.iconUrls;
+    const src = candidates[attempt] ?? null;
 
     return (
         <div
@@ -42,13 +54,16 @@ export const RowArtwork = ({ appId, mode }: RowArtworkProps) => {
                 background: 'rgba(255, 255, 255, 0.06)',
             }}
         >
-            {src && !failed && (
+            {src && (
                 <img
+                    // Remounts on each attempt, so the browser retries rather
+                    // than keeping the failed element's error state.
+                    key={src}
                     src={src}
                     alt=""
                     width={width}
                     height={height}
-                    onError={() => setFailed(true)}
+                    onError={() => setAttempt((n) => n + 1)}
                     style={{
                         width: '100%',
                         height: '100%',
