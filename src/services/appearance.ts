@@ -34,6 +34,19 @@ export type HLTBAppearance = {
     /** Space between stat rows, in px. */
     rowGap: number;
     /**
+     * Nudge the stat block up or down within the bar, in px.
+     *
+     * Negative is up, positive is down, 0 leaves it centred. Applied as a
+     * transform rather than by changing the centring, so it shifts what is
+     * already a centred block instead of replacing one alignment rule with
+     * another -- which keeps 0 meaning exactly "centred" no matter how tall the
+     * bar or the block is.
+     *
+     * Exists because where the block *should* sit depends on the artwork behind
+     * it, which varies per game and is not something this plugin can see.
+     */
+    textOffset: number;
+    /**
      * Height of the vertical bar, as a percentage of screen height.
      *
      * The bar is anchored upwards from the point this plugin is spliced into
@@ -58,6 +71,7 @@ export const DEFAULT_APPEARANCE: HLTBAppearance = {
     margin: 0,
     padding: 14,
     rowGap: 2,
+    textOffset: 0,
     /*
       55 matches the offset upstream's floating layouts use to sit on the art,
       which is the one measurement of Steam's app page this project has that was
@@ -132,6 +146,7 @@ export function appearanceVars(
         '--hltb-margin': `${appearance.margin}px`,
         '--hltb-padding': `${appearance.padding}px`,
         '--hltb-row-gap': `${appearance.rowGap}px`,
+        '--hltb-text-offset': `${appearance.textOffset}px`,
         '--hltb-bar-height': `${appearance.barHeightPercent}vh`,
         // 'inherit' keeps the Steam UI's own value when nothing is chosen.
         '--hltb-font-family': appearance.fontFamily || 'inherit',

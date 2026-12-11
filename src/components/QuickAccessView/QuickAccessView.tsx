@@ -309,6 +309,35 @@ export const QuickAccessView = () => {
                         />
                     </PanelSectionRow>
                 )}
+                {isVertical && (
+                    <PanelSectionRow>
+                        <SliderField
+                            label={lang('textOffset')}
+                            /*
+                              Signed, so the description says which way rather
+                              than leaving the user to work out what a negative
+                              pixel count means on screen.
+                            */
+                            description={
+                                appearance.textOffset === 0
+                                    ? lang('textOffsetCentred')
+                                    : `${Math.abs(appearance.textOffset)}px ${
+                                          appearance.textOffset < 0
+                                              ? lang('textOffsetUp')
+                                              : lang('textOffsetDown')
+                                      }`
+                            }
+                            value={appearance.textOffset}
+                            min={-200}
+                            max={200}
+                            step={5}
+                            showValue={false}
+                            onChange={(textOffset: number) =>
+                                setAppearance({ textOffset })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
                 <PanelSectionRow>
                     <ButtonItem layout="below" onClick={resetAppearance}>
                         {lang('resetAppearance')}

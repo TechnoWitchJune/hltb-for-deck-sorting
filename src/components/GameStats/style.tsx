@@ -130,6 +130,14 @@ export default (
     padding: 0;
     margin: 0;
     list-style: none;
+    /*
+      Shifts the block off centre, by the user's offset. A transform rather than
+      a change to the centring, so 0 keeps meaning exactly "centred" whatever
+      the height of the bar or the block, and so moving it costs no layout.
+      Where the stats should sit depends on the artwork behind them, which
+      differs per game and is not something this plugin can see.
+    */
+    transform: translateY(var(--hltb-text-offset, 0px));
 }
 
 .hltb-info ul li {
@@ -152,13 +160,15 @@ export default (
 */
 .hltb-info-vertical ul li {
     display: block;
-    text-align: right;
+    /*
+      Centred within the bar rather than aligned to the screen edge. The rows
+      are a stacked value and label of quite different widths, so edge
+      alignment left the shorter line of each pair looking detached from the
+      longer one; centring reads as one block in a column. Both variants match,
+      so there is no longer a left-hand override.
+    */
+    text-align: center;
     white-space: nowrap;
-}
-
-/* Text hugs the edge the bar is anchored to. */
-.hltb-info-vertical-left ul li {
-    text-align: left;
 }
 
 .hltb-info p {
@@ -204,7 +214,8 @@ export default (
 .hltb-info-vertical .hltb-details-btn {
     margin: 4px 0 0 0 !important;
     padding: 0 !important;
-    text-align: right;
+    /* Follows the stats above it, which are centred. */
+    text-align: center;
 }
 
 .hltb-details-btn:focus {

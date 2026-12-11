@@ -5,7 +5,7 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase8-live-settings.zip` | Everything so far, plus settings that take effect on the game page as you change them, with no reload. **Install this one.** |
+| `phase9-centred-text-and-offset.zip` | Everything so far, plus centred text in the vertical bars and a slider to nudge the block up or down. **Install this one.** |
 
 The collection dropdown appears on the sort/filter page only if you have your
 own Steam collections, and lists each with its game count. Pick one and sort by
