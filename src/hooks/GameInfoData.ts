@@ -44,6 +44,13 @@ export type HLTBStats = {
     matchConfidence?: number;
     matchSource?: MatchSource;
     outcome?: MatchOutcome;
+    /**
+     * Why HLTB could not be reached, when outcome is 'unreachable'.
+     *
+     * Carried on the row so the reason can be reported rather than guessed at,
+     * but such a row is never cached, so this is only ever read in-session.
+     */
+    unreachableDetail?: string;
 
     /**
      * Set when a bulk backfill wrote this row. Those are refreshed on a much

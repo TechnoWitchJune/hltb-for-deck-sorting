@@ -85,6 +85,22 @@ export const BackfillSection = () => {
                 </PanelSectionRow>
             )}
 
+            {/*
+              Reported separately and prominently, rather than folded into the
+              miss count. A run that reached nothing is not a run that found
+              nothing, and the user needs to know their cached times were left
+              alone rather than wondering why their library emptied.
+            */}
+            {!running && progress && progress.unreachable > 0 && (
+                <PanelSectionRow>
+                    <div style={{ fontSize: '0.9em', color: '#ffb84d' }}>
+                        {`${lang('fetchUnreachable')} (${
+                            progress.unreachableDetail
+                        }). ${lang('fetchUnreachableKept')}`}
+                    </div>
+                </PanelSectionRow>
+            )}
+
             <PanelSectionRow>
                 <ToggleField
                     label={lang('autoFetchNew')}

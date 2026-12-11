@@ -12,7 +12,12 @@ import {
     LibraryApp,
     selectNewApps,
 } from './library';
-import { isStale, resolveStats, shouldRetry } from './statsResolver';
+import {
+    isStale,
+    mayReplace,
+    resolveStats,
+    shouldRetry,
+} from './statsResolver';
 import type { NoCorsFetch } from './hltbClient';
 
 /**
@@ -38,9 +43,34 @@ export type BackfillProgress = {
     /** Games that ended with no usable time, for an honest summary. */
     missed: number;
     cancelled: boolean;
+    /**
+     * Games HLTB could not be reached for, counted apart from `missed`.
+     *
+     * The distinction is the whole point: "400 games have no HLTB entry" and
+     * "we never got through to HLTB" look identical in a count of misses, and
+     * only one of them is the user's problem to act on.
+     */
+    unreachable: number;
+    /** Why, from the first failure. Empty when nothing was unreachable. */
+    unreachableDetail: string;
+    /**
+     * Set when the run gave up early because HLTB was clearly unavailable
+     * rather than merely unhelpful.
+     */
+    abortedUnreachable: boolean;
 };
 
 type Listener = (progress: BackfillProgress) => void;
+
+/**
+ * Consecutive unreachable lookups before a run gives up.
+ *
+ * Small on purpose. If the first few games in a row cannot be looked up, the
+ * site or the connection is down, and the remaining several hundred requests
+ * will neither succeed nor tell the user anything new -- they will just take
+ * ten minutes and hammer someone else's server while doing it.
+ */
+export const UNREACHABLE_GIVE_UP = 5;
 
 const IDLE: BackfillProgress = {
     running: false,
@@ -49,6 +79,9 @@ const IDLE: BackfillProgress = {
     current: '',
     missed: 0,
     cancelled: false,
+    unreachable: 0,
+    unreachableDetail: '',
+    abortedUnreachable: false,
 };
 
 let progress: BackfillProgress = { ...IDLE };
@@ -110,6 +143,9 @@ async function runQueue(
         current: '',
         missed: 0,
         cancelled: false,
+        unreachable: 0,
+        unreachableDetail: '',
+        abortedUnreachable: false,
     };
     cancelRequested = false;
     emit();
@@ -134,8 +170,26 @@ async function runQueue(
                 previous,
                 fromBackfill: true,
             });
-            await updateCache(`${app.appId}`, resolved);
-            if (resolved.outcome !== 'matched') {
+            /*
+              Guarded rather than written unconditionally. This line is where a
+              library's worth of good times was previously replaced with zeros:
+              every lookup during an outage resolved to "no times", and each one
+              overwrote a perfectly good cached row on its way past.
+            */
+            if (mayReplace(resolved, previous)) {
+                await updateCache(`${app.appId}`, resolved);
+            }
+
+            if (resolved.outcome === 'unreachable') {
+                progress = {
+                    ...progress,
+                    unreachable: progress.unreachable + 1,
+                    unreachableDetail:
+                        progress.unreachableDetail ||
+                        resolved.unreachableDetail ||
+                        'could not reach HowLongToBeat',
+                };
+            } else if (resolved.outcome !== 'matched') {
                 progress = { ...progress, missed: progress.missed + 1 };
             }
         } catch {
@@ -146,6 +200,20 @@ async function runQueue(
 
         progress = { ...progress, done: progress.done + 1 };
         emit();
+
+        /*
+          Stop early when HLTB is plainly unavailable rather than grinding
+          through hundreds more games to fail identically. The threshold is on
+          consecutive failures from the start of the run, so a single flaky
+          request does not end a pass that is otherwise working.
+        */
+        if (
+            progress.unreachable >= UNREACHABLE_GIVE_UP &&
+            progress.unreachable === progress.done
+        ) {
+            progress = { ...progress, abortedUnreachable: true };
+            break;
+        }
     }
 
     progress = { ...progress, running: false, current: '' };
@@ -180,7 +248,15 @@ export async function refreshOne(
         overrides,
         previous,
     });
-    await updateCache(`${app.appId}`, resolved);
+    /*
+      Same guard as the bulk pass. The correction itself is stored separately
+      and has already been saved by the caller, so when HLTB is unreachable the
+      right outcome is to leave the cached row alone and let the times fill in
+      on a later lookup -- not to blank the row the user was trying to fix.
+    */
+    if (mayReplace(resolved, previous)) {
+        await updateCache(`${app.appId}`, resolved);
+    }
 }
 
 async function saveSnapshot(apps: LibraryApp[]): Promise<void> {

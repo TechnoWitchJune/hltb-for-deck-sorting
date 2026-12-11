@@ -5,7 +5,15 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase2-vertical-bar-fixes.zip` | The port, plus the vertical bar bounded to the game art with configurable row spacing and bar height. **Install this one.** |
+| `phase3-protect-cached-data.zip` | Everything so far, plus: a failed lookup can no longer overwrite cached times, and the backfill reports *why* it could not reach HLTB. **Install this one.** |
+
+After installing, press **Fetch all data** once and read the line under the
+button. It now distinguishes "no data found" from "could not reach
+HowLongToBeat", and in the second case says what came back instead — a bot
+challenge, a captcha, an HTTP status, or a web page where JSON was expected.
+That message is the thing to report; it is the difference between a matching
+problem and a connectivity problem, which previously both looked like an empty
+library.
 
 Decky → Settings → Developer → Install plugin from ZIP. It replaces any
 existing install, because the folder name is the same.

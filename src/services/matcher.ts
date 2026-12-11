@@ -33,7 +33,18 @@ export type MatchOutcome =
     | 'matched'
     | 'no-results' // HLTB returned nothing for any query variant
     | 'below-threshold' // candidates existed but none were close enough
-    | 'manual-none'; // the user marked it as having no HLTB entry
+    | 'manual-none' // the user marked it as having no HLTB entry
+    /*
+      We could not talk to HLTB at all: a transport error, or a reply that was
+      not the JSON the search API returns.
+
+      Kept strictly apart from 'no-results', which it superficially resembles --
+      both end with no times. Conflating them is what let a site-wide outage
+      overwrite a whole library's worth of good cached times with zeros, because
+      "HLTB says this game has no entry" is a fact worth caching and "we never
+      reached HLTB" is not.
+    */
+    | 'unreachable';
 
 /**
  * Minimum confidence to accept a fuzzy match. 0.75 means the edit distance may

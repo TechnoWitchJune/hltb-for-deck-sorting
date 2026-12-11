@@ -51,6 +51,39 @@ export function shouldRetry(stats: HLTBStats | null | undefined): boolean {
     return true;
 }
 
+/** True when a row carries at least one real time, rather than all '--'. */
+export function hasTimes(stats: HLTBStats | null | undefined): boolean {
+    if (!stats) return false;
+    return Boolean(
+        (stats.mainSeconds ?? 0) ||
+            (stats.mainPlusSeconds ?? 0) ||
+            (stats.completeSeconds ?? 0) ||
+            (stats.allStylesSeconds ?? 0)
+    );
+}
+
+/**
+ * Whether a freshly resolved row may be written over what is already cached.
+ *
+ * The rule is that a lookup is never allowed to destroy data by failing. A
+ * backfill over a library of several hundred games is several hundred chances
+ * for the network or the site to be unavailable, and without this a single
+ * outage mid-pass silently replaced every matched row with zeros -- which is
+ * indistinguishable, afterwards, from HLTB genuinely having no entry for any of
+ * them. Losing times is much worse than keeping stale ones: they get refreshed
+ * on the next pass either way, and the cache is the only copy.
+ */
+export function mayReplace(
+    resolved: HLTBStats,
+    previous: HLTBStats | null | undefined
+): boolean {
+    if (resolved.outcome === 'unreachable') return false;
+    if (hasTimes(resolved)) return true;
+    // A user's explicit "this game has no HLTB entry" is data, not an absence.
+    if (resolved.outcome === 'manual-none') return true;
+    return !hasTimes(previous);
+}
+
 /** Keys a correction can be stored under, most specific first. */
 export function overrideKeys(appId: number, rawTitle: string): string[] {
     const byName = normalizeTitle(rawTitle);
@@ -187,6 +220,15 @@ export async function resolveStats({
                 matchConfidence: 1,
             });
         }
+        if (game === undefined) {
+            /*
+              HLTB was unreachable rather than unaware of the id. Returning here
+              instead of falling through protects the user's correction: a
+              search could match some other game and quietly replace the one
+              they explicitly linked.
+            */
+            return unreachable(carried, previous);
+        }
         // The linked id did not resolve; fall through to a normal search rather
         // than returning nothing, so a mistyped id is not a dead end.
     }
@@ -201,8 +243,32 @@ export async function resolveStats({
         });
     }
 
+    if (result.outcome === 'unreachable') {
+        return unreachable(carried, previous, result.detail);
+    }
+
     return statsFromSeconds(
         { main: 0, mainPlus: 0, complete: 0, allStyles: 0 },
         { ...carried, outcome: result.outcome }
+    );
+}
+
+/**
+ * What to return when HLTB could not be reached.
+ *
+ * Any previously cached row is handed straight back, timestamp included. That
+ * keeps the times on screen and, because the stale clock is not reset, leaves
+ * the row due for another attempt rather than looking freshly confirmed.
+ * Callers must not write an 'unreachable' row to the cache -- see mayReplace.
+ */
+function unreachable(
+    carried: Partial<HLTBStats>,
+    previous: HLTBStats | null | undefined,
+    detail?: string
+): HLTBStats {
+    if (previous) return previous;
+    return statsFromSeconds(
+        { main: 0, mainPlus: 0, complete: 0, allStyles: 0 },
+        { ...carried, outcome: 'unreachable', unreachableDetail: detail }
     );
 }

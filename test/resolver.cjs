@@ -120,6 +120,84 @@ check('a nameless entry still has an appid key', () => {
     assert.deepStrictEqual(r.overrideKeys(7, '   '), ['7']);
 });
 
+// ------------------------------------------------- never destroy data
+
+/*
+  The rule these encode cost a user their whole library's cached times. A
+  backfill over several hundred games is several hundred chances for the site
+  to be unreachable, and every failed lookup used to overwrite a good cached
+  row with zeros -- leaving a result indistinguishable from HLTB genuinely
+  having no entry for anything.
+*/
+
+const timed = (over = {}) =>
+    row({ mainSeconds: 36000, outcome: 'matched', ...over });
+const empty = (over = {}) =>
+    row({
+        mainStat: '--',
+        mainSeconds: 0,
+        mainPlusSeconds: 0,
+        completeSeconds: 0,
+        allStylesSeconds: 0,
+        ...over,
+    });
+
+check('hasTimes sees a row with any one time', () => {
+    assert.strictEqual(r.hasTimes(timed()), true);
+    assert.strictEqual(r.hasTimes(empty({ allStylesSeconds: 1 })), true);
+});
+check('hasTimes rejects an all-zero row and a missing one', () => {
+    assert.strictEqual(r.hasTimes(empty()), false);
+    assert.strictEqual(r.hasTimes(null), false);
+    assert.strictEqual(r.hasTimes(undefined), false);
+});
+
+check('an unreachable result never replaces anything', () => {
+    const unreachable = empty({ outcome: 'unreachable' });
+    assert.strictEqual(r.mayReplace(unreachable, timed()), false);
+    assert.strictEqual(r.mayReplace(unreachable, empty()), false);
+    assert.strictEqual(r.mayReplace(unreachable, null), false);
+});
+
+check('an empty result does not overwrite stored times', () => {
+    assert.strictEqual(
+        r.mayReplace(empty({ outcome: 'no-results' }), timed()),
+        false
+    );
+    assert.strictEqual(
+        r.mayReplace(empty({ outcome: 'below-threshold' }), timed()),
+        false
+    );
+});
+
+check('an empty result may be stored when there is nothing to lose', () => {
+    assert.strictEqual(
+        r.mayReplace(empty({ outcome: 'no-results' }), null),
+        true
+    );
+    assert.strictEqual(
+        r.mayReplace(empty({ outcome: 'no-results' }), empty()),
+        true
+    );
+});
+
+check('a result with times always replaces', () => {
+    assert.strictEqual(r.mayReplace(timed(), timed()), true);
+    assert.strictEqual(r.mayReplace(timed(), null), true);
+});
+
+check('the user marking a game absent beats stored times', () => {
+    // Explicitly chosen by the user, so it is data rather than an absence.
+    assert.strictEqual(
+        r.mayReplace(empty({ outcome: 'manual-none' }), timed()),
+        true
+    );
+});
+
+check('an unreachable row is retried rather than treated as settled', () => {
+    assert.strictEqual(r.shouldRetry(empty({ outcome: 'unreachable' })), true);
+});
+
 // ---------------------------------------------------------------- report
 
 if (failures.length) {

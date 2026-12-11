@@ -2,7 +2,7 @@ import { fetchNoCors } from '@decky/api';
 import { useState, useEffect } from 'react';
 import { HLTBStats } from './GameInfoData';
 import { getOverrides, getStats, updateCache } from './Cache';
-import { resolveStats, isStale } from '../services/statsResolver';
+import { resolveStats, isStale, mayReplace } from '../services/statsResolver';
 
 export const EMPTY_STATS: HLTBStats = {
     mainStat: '--',
@@ -46,7 +46,10 @@ const useHltb = (appId: number, game: string) => {
             });
             if (cancelled) return;
             setStats(resolved);
-            await updateCache(`${appId}`, resolved);
+            // Never let a failed refresh erase times that are already stored.
+            if (mayReplace(resolved, cached)) {
+                await updateCache(`${appId}`, resolved);
+            }
         };
 
         if (appId) {
