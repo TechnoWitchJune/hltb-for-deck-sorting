@@ -74,6 +74,49 @@ export const QuickAccessView = () => {
     const isHorizontalBar = style === 'clean-default' || style === 'playbar';
     const isPlaybar = style === 'playbar';
 
+    /*
+      A signed offset slider. These come in pairs for three separate things in
+      the play-bar layout, and spelling each one out in full made the panel
+      harder to read than the controls it was describing.
+
+      A function returning elements rather than a component defined in render:
+      a component declared here would be a new type on every keystroke, so
+      React would unmount and remount the slider and the control would lose
+      focus mid-drag.
+    */
+    const offsetRow = (
+        label: string,
+        value: number,
+        apply: (next: number) => void,
+        range: number,
+        axis: 'x' | 'y'
+    ) => (
+        <PanelSectionRow>
+            <SliderField
+                label={label}
+                description={
+                    value === 0
+                        ? lang('offsetCentred')
+                        : `${Math.abs(value)}px ${lang(
+                              axis === 'x'
+                                  ? value < 0
+                                      ? 'textOffsetLeftShort'
+                                      : 'textOffsetRightShort'
+                                  : value < 0
+                                  ? 'textOffsetUp'
+                                  : 'textOffsetDown'
+                          )}`
+                }
+                value={value}
+                min={-range}
+                max={range}
+                step={2}
+                showValue={false}
+                onChange={apply}
+            />
+        </PanelSectionRow>
+    );
+
     const fontOptions = FONT_CHOICES.map((choice, index) => ({
         data: index,
         label: choice.label,
@@ -377,14 +420,14 @@ export const QuickAccessView = () => {
                             }
                             value={appearance.playbarOffsetX}
                             /*
-                              Wide enough to cross the bar either way. The slot
-                              this is aimed at moves with the window size and
-                              the length of the recorded play time, so the
-                              range has to cover finding it rather than nudging
-                              a known position.
+                              Has to span a wide display rather than a Deck
+                              screen: the slot this is aimed at moves with the
+                              window size and the length of the recorded play
+                              time, so the range covers finding it rather than
+                              nudging a known position.
                             */
-                            min={-600}
-                            max={600}
+                            min={-2000}
+                            max={2000}
                             step={10}
                             showValue={false}
                             onChange={(playbarOffsetX: number) =>
@@ -393,6 +436,163 @@ export const QuickAccessView = () => {
                         />
                     </PanelSectionRow>
                 )}
+                {isPlaybar &&
+                    offsetRow(
+                        lang('playbarOffsetY'),
+                        appearance.playbarOffsetY,
+                        (playbarOffsetY) => setAppearance({ playbarOffsetY }),
+                        200,
+                        'y'
+                    )}
+                {isPlaybar && (
+                    <PanelSectionRow>
+                        <SliderField
+                            label={lang('labelGap')}
+                            description={`${appearance.labelGap}px`}
+                            value={appearance.labelGap}
+                            min={0}
+                            max={40}
+                            step={1}
+                            showValue={false}
+                            onChange={(labelGap: number) =>
+                                setAppearance({ labelGap })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {isPlaybar && (
+                    <PanelSectionRow>
+                        <ToggleField
+                            label={lang('swapLabels')}
+                            description={lang('swapLabelsDesc')}
+                            checked={appearance.swapLabels}
+                            onChange={(swapLabels: boolean) =>
+                                setAppearance({ swapLabels })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {isPlaybar && (
+                    <PanelSectionRow>
+                        <ToggleField
+                            label={lang('showWordmark')}
+                            description={lang('showWordmarkDesc')}
+                            checked={appearance.showWordmark}
+                            onChange={(showWordmark: boolean) =>
+                                setAppearance({ showWordmark })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {/*
+                  The wordmark's own controls appear only once it is on. There
+                  are four of them, and a panel that always showed all four
+                  would be mostly controls for something switched off.
+                */}
+                {isPlaybar && appearance.showWordmark && (
+                    <PanelSectionRow>
+                        <SliderField
+                            label={lang('wordmarkFontSize')}
+                            description={`${appearance.wordmarkFontSize}px`}
+                            value={appearance.wordmarkFontSize}
+                            min={6}
+                            max={48}
+                            step={1}
+                            showValue={false}
+                            onChange={(wordmarkFontSize: number) =>
+                                setAppearance({ wordmarkFontSize })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {isPlaybar && appearance.showWordmark && (
+                    <PanelSectionRow>
+                        <HexField
+                            label={lang('wordmarkColor')}
+                            description={lang('inheritWhenEmpty')}
+                            value={appearance.wordmarkColor}
+                            onCommit={(wordmarkColor) =>
+                                setAppearance({ wordmarkColor })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {isPlaybar &&
+                    appearance.showWordmark &&
+                    offsetRow(
+                        lang('wordmarkOffsetX'),
+                        appearance.wordmarkOffsetX,
+                        (wordmarkOffsetX) => setAppearance({ wordmarkOffsetX }),
+                        400,
+                        'x'
+                    )}
+                {isPlaybar &&
+                    appearance.showWordmark &&
+                    offsetRow(
+                        lang('wordmarkOffsetY'),
+                        appearance.wordmarkOffsetY,
+                        (wordmarkOffsetY) => setAppearance({ wordmarkOffsetY }),
+                        200,
+                        'y'
+                    )}
+                {isPlaybar && (
+                    <PanelSectionRow>
+                        <ToggleField
+                            label={lang('showClock')}
+                            description={lang('showClockDesc')}
+                            checked={appearance.showClock}
+                            onChange={(showClock: boolean) =>
+                                setAppearance({ showClock })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {isPlaybar && appearance.showClock && (
+                    <PanelSectionRow>
+                        <SliderField
+                            label={lang('clockSize')}
+                            description={`${appearance.clockSize}px`}
+                            value={appearance.clockSize}
+                            min={8}
+                            max={64}
+                            step={1}
+                            showValue={false}
+                            onChange={(clockSize: number) =>
+                                setAppearance({ clockSize })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {isPlaybar && appearance.showClock && (
+                    <PanelSectionRow>
+                        <HexField
+                            label={lang('clockColor')}
+                            description={lang('inheritWhenEmpty')}
+                            value={appearance.clockColor}
+                            onCommit={(clockColor) =>
+                                setAppearance({ clockColor })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {isPlaybar &&
+                    appearance.showClock &&
+                    offsetRow(
+                        lang('clockOffsetX'),
+                        appearance.clockOffsetX,
+                        (clockOffsetX) => setAppearance({ clockOffsetX }),
+                        200,
+                        'x'
+                    )}
+                {isPlaybar &&
+                    appearance.showClock &&
+                    offsetRow(
+                        lang('clockOffsetY'),
+                        appearance.clockOffsetY,
+                        (clockOffsetY) => setAppearance({ clockOffsetY }),
+                        200,
+                        'y'
+                    )}
                 {isHorizontalBar && (
                     <PanelSectionRow>
                         <ToggleField

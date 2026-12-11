@@ -5,7 +5,14 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase13-sortpage-polish.zip` | Everything so far, plus sort-page fixes: clears Steam's header, capsule art finds more sources, spaced-out controls, and totals aligned over their columns. **Install this one.** |
+| `phase14-playbar-extras.zip` | Everything so far, plus play-bar extras: swap the label and time, separate spacing controls, a HowLongToBeat wordmark, and a clock icon. **Install this one.** |
+
+Two notes on the play bar. The wordmark is an *approximation* of HLTB's logo —
+their real one is a branded asset in a licensed typeface, and a plugin bundle
+has no way to ship or fetch a font, so it uses a heavy condensed stack with
+tight tracking instead. The clock is `react-icons`' outline clock rather than
+the linked SVG: already a dependency, already tree-shaken to the single icon,
+so no new asset and no request at render time.
 
 If capsule art is still blank for most games, that is worth reporting rather
 than living with: the fallback chain now covers every wide-image source the

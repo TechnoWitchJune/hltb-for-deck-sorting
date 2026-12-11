@@ -1,4 +1,5 @@
 import { DialogButtonPrimary, Navigation } from '@decky/ui';
+import { FaRegClock } from 'react-icons/fa';
 import useHltb from '../../hooks/useHltb';
 import { usePreference, useStyle } from '../../hooks/useStyle';
 import style from './style';
@@ -109,6 +110,13 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
     const isHorizontalBar =
         hltbStyle === 'clean-default' || hltbStyle === 'playbar';
     const inlineLabels = isHorizontalBar && appearance.inlineLabels;
+    /*
+      The wordmark, clock and label swap are play-bar only, and the classes are
+      applied only there for the same reason as inline labels: a stored `true`
+      must not take effect in a layout whose control for it is hidden.
+    */
+    const isPlaybar = hltbStyle === 'playbar';
+    const swapLabels = isPlaybar && appearance.swapLabels;
     const btnStyle =
         isHorizontalBar || hltbStyle === 'default'
             ? ''
@@ -125,7 +133,7 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
       .hltb-inline-labels in style.tsx.
     */
     const rowDisplay = (show: boolean) =>
-        show ? (inlineLabels ? 'flex' : 'block') : 'none';
+        show ? (inlineLabels || isPlaybar ? 'flex' : 'block') : 'none';
 
     return (
         <div
@@ -141,8 +149,24 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
             <div
                 className={`${baseClass} ${hltbInfoStyle} ${hltbInfoPosition} ${
                     inlineLabels ? 'hltb-inline-labels' : ''
-                }`}
+                } ${swapLabels ? 'hltb-swap-labels' : ''}`}
             >
+                {isPlaybar && appearance.showWordmark && (
+                    <div className="hltb-playbar-wordmark">HowLongToBeat</div>
+                )}
+                {isPlaybar && appearance.showClock && (
+                    /*
+                      react-icons rather than the SVG that was linked. It is
+                      already a dependency and already tree-shaken to the one
+                      icon used, so this needs no new asset, no request at
+                      render time, and raises no question about redistributing
+                      someone else's artwork. Colour and size come from the
+                      stylesheet, which is why the icon itself is unstyled.
+                    */
+                    <span className="hltb-playbar-clock">
+                        <FaRegClock />
+                    </span>
+                )}
                 <ul
                     style={
                         isVertical

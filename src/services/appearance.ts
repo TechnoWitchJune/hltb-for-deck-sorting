@@ -66,6 +66,39 @@ export type HLTBAppearance = {
      * gap between them is found by sliding, not calculated.
      */
     playbarOffsetX: number;
+    /** Nudge the play-bar strip up or down independently, in px. */
+    playbarOffsetY: number;
+    /**
+     * Put the label above its value instead of below it.
+     *
+     * Reads as "MAIN STORY / 12 hours" rather than "12 hours / MAIN STORY".
+     * Which way round is better depends on whether the strip is being read as a
+     * column of figures or as a caption, so it is a choice.
+     */
+    swapLabels: boolean;
+    /**
+     * Space between a value and its own label, in px.
+     *
+     * Distinct from rowGap, which separates one stat from the next. Both
+     * existed as one hardcoded number before, so tightening the stats together
+     * also squashed each value against its label.
+     */
+    labelGap: number;
+    /** Show the HowLongToBeat wordmark above the stats. */
+    showWordmark: boolean;
+    wordmarkFontSize: number;
+    /** '' inherits the surrounding text colour. */
+    wordmarkColor: string;
+    wordmarkOffsetX: number;
+    wordmarkOffsetY: number;
+    /** Show a clock icon to the left of the stats. */
+    showClock: boolean;
+    /** '' inherits the surrounding text colour. */
+    clockColor: string;
+    /** Icon size in px, which is what "scale" means for an SVG that has none. */
+    clockSize: number;
+    clockOffsetX: number;
+    clockOffsetY: number;
     /**
      * Height of the vertical bar, as a percentage of screen height.
      *
@@ -94,6 +127,19 @@ export const DEFAULT_APPEARANCE: HLTBAppearance = {
     textOffset: 0,
     inlineLabels: false,
     playbarOffsetX: 0,
+    playbarOffsetY: 0,
+    swapLabels: false,
+    labelGap: 0,
+    showWordmark: false,
+    wordmarkFontSize: 12,
+    wordmarkColor: '',
+    wordmarkOffsetX: 0,
+    wordmarkOffsetY: 0,
+    showClock: false,
+    clockColor: '',
+    clockSize: 18,
+    clockOffsetX: 0,
+    clockOffsetY: 0,
     /*
       55 matches the offset upstream's floating layouts use to sit on the art,
       which is the one measurement of Steam's app page this project has that was
@@ -170,6 +216,16 @@ export function appearanceVars(
         '--hltb-row-gap': `${appearance.rowGap}px`,
         '--hltb-text-offset': `${appearance.textOffset}px`,
         '--hltb-playbar-x': `${appearance.playbarOffsetX}px`,
+        '--hltb-playbar-y': `${appearance.playbarOffsetY}px`,
+        '--hltb-label-gap': `${appearance.labelGap}px`,
+        '--hltb-wordmark-size': `${appearance.wordmarkFontSize}px`,
+        '--hltb-wordmark-color': appearance.wordmarkColor || 'inherit',
+        '--hltb-wordmark-x': `${appearance.wordmarkOffsetX}px`,
+        '--hltb-wordmark-y': `${appearance.wordmarkOffsetY}px`,
+        '--hltb-clock-color': appearance.clockColor || 'inherit',
+        '--hltb-clock-size': `${appearance.clockSize}px`,
+        '--hltb-clock-x': `${appearance.clockOffsetX}px`,
+        '--hltb-clock-y': `${appearance.clockOffsetY}px`,
         '--hltb-bar-height': `${appearance.barHeightPercent}vh`,
         // 'inherit' keeps the Steam UI's own value when nothing is chosen.
         '--hltb-font-family': appearance.fontFamily || 'inherit',

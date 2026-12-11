@@ -76,10 +76,18 @@ export default (
     padding: var(--hltb-padding, 0px);
     white-space: nowrap;
     /* Both offsets on the container, so one transform moves the whole strip. */
+    /*
+      Its own Y offset rather than the shared text offset, so the strip can be
+      dropped into the bar without that also moving the stats inside every
+      other layout.
+    */
     transform: translate(
         var(--hltb-playbar-x, 0px),
-        var(--hltb-text-offset, 0px)
+        var(--hltb-playbar-y, 0px)
     );
+    /* A row, so the clock can sit beside the stats as a sibling. */
+    display: flex;
+    align-items: center;
     z-index: 1;
 }
 
@@ -93,6 +101,89 @@ export default (
     padding: 0;
     margin: 0;
     transform: none;
+}
+
+/*
+  Each stat is its own small stack, so the value and the label can be spaced
+  apart and swapped independently of how far apart the stats themselves sit.
+
+  Those were one hardcoded number before, which meant closing the stats up also
+  squashed each value against its label. Two controls now: rowGap between
+  stats, labelGap within one.
+*/
+.hltb-info-playbar ul li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--hltb-label-gap, 0px);
+}
+
+/* Label above its value. Reverse rather than reordering the markup, so the
+   reading order stays value-then-label for anything not looking at pixels. */
+.hltb-swap-labels ul li {
+    flex-direction: column-reverse;
+}
+
+.hltb-inline-labels ul li {
+    flex-direction: row;
+    align-items: baseline;
+}
+
+.hltb-inline-labels.hltb-swap-labels ul li {
+    flex-direction: row-reverse;
+}
+
+/*
+  The HowLongToBeat wordmark, centred over the stats.
+
+  Positioned out of flow so that turning it on does not make the strip taller
+  and shift everything else -- the whole point of this layout is fitting a gap
+  that is already the height it is going to be.
+*/
+.hltb-playbar-wordmark {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    white-space: nowrap;
+    pointer-events: none;
+    font-size: var(--hltb-wordmark-size, 12px);
+    color: var(--hltb-wordmark-color, inherit);
+    /*
+      -50% centres it on the strip; the two offsets are the user's, applied
+      after, so moving it does not fight the centring.
+    */
+    transform: translate(
+        calc(-50% + var(--hltb-wordmark-x, 0px)),
+        var(--hltb-wordmark-y, 0px)
+    );
+    /*
+      An approximation of HowLongToBeat's own wordmark, not the real thing:
+      their logo is a branded asset in a licensed typeface, and there is no way
+      to ship or fetch a font from inside a plugin bundle. A heavy, slightly
+      condensed sans with tight tracking is as close as this gets honestly.
+    */
+    font-family: 'Trebuchet MS', 'Franklin Gothic Medium', 'Arial Narrow',
+        sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+/*
+  The clock sits to the left of the stats as a flex sibling, so it does not
+  overlap them at any size. Its offsets are for fine-tuning against the
+  neighbouring Steam controls, which this cannot see.
+*/
+.hltb-playbar-clock {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    color: var(--hltb-clock-color, inherit);
+    font-size: var(--hltb-clock-size, 18px);
+    margin-right: var(--hltb-label-gap, 0px);
+    transform: translate(
+        var(--hltb-clock-x, 0px),
+        var(--hltb-clock-y, 0px)
+    );
 }
 
 .hltb-info-absolute {
@@ -234,7 +325,7 @@ export default (
     display: flex;
     align-items: baseline;
     justify-content: center;
-    gap: 6px;
+    gap: var(--hltb-label-gap, 6px);
     white-space: nowrap;
 }
 
