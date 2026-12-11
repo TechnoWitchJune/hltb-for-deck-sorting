@@ -360,6 +360,172 @@ check('total hours drop the decimal once they stop being precise', () => {
     assert.strictEqual(s.formatTotalHours(hours(250)), '250 h (10.4 d)');
 });
 
+// ------------------------------------------- total for the sorted stat
+
+check('the headline total follows the stat being sorted on', () => {
+    const rows = [
+        row(1, 'A', 10, { stats: { completeSeconds: hours(20) } }),
+        row(2, 'B', 5),
+    ];
+    const t = s.totalsFor(rows);
+    assert.strictEqual(s.totalForSortKey(t, 'main').seconds, hours(15));
+    assert.strictEqual(s.totalForSortKey(t, 'complete').seconds, hours(20));
+    assert.strictEqual(s.totalForSortKey(t, 'complete').games, 1);
+});
+
+check('sorting by name borrows the main-story total', () => {
+    // Name has no total of its own, and main story is the most widely
+    // populated stat, so it is the honest stand-in.
+    const t = s.totalsFor([row(1, 'A', 10)]);
+    assert.deepStrictEqual(
+        s.totalForSortKey(t, 'name'),
+        s.totalForSortKey(t, 'main')
+    );
+});
+
+// ------------------------------------------------------------ game art
+
+/*
+  appStore is an undocumented SteamUI global whose art getters take the
+  overview object rather than an appid. The contract is that anything
+  unexpected costs the artwork and nothing else.
+*/
+
+function withAppStore(store, fn) {
+    const had = Object.prototype.hasOwnProperty.call(globalThis, 'appStore');
+    const previous = globalThis.appStore;
+    globalThis.appStore = store;
+    s.resetAppArtCache();
+    try {
+        return fn();
+    } finally {
+        if (had) globalThis.appStore = previous;
+        else delete globalThis.appStore;
+        s.resetAppArtCache();
+    }
+}
+
+check('art comes back from the appStore getters', () => {
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: (id) => ({ id }),
+            GetIconURLForApp: (app) => `icon-${app.id}`,
+            GetCachedLandscapeImageURLForApp: (app) => `cached-${app.id}`,
+            GetLandscapeImageURLForApp: (app) => `live-${app.id}`,
+        },
+        () => s.getAppArt(7)
+    );
+    // Cached landscape wins: it is already on disk, so it needs neither the
+    // network nor the store assets to have been fetched.
+    assert.deepStrictEqual(got, { iconUrl: 'icon-7', capsuleUrl: 'cached-7' });
+});
+
+check('an empty string falls through to the next getter', () => {
+    // Steam returns '' rather than null for art it does not have.
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({}),
+            GetCachedLandscapeImageURLForApp: () => '',
+            GetLandscapeImageURLForApp: () => 'live',
+        },
+        () => s.getAppArt(7)
+    );
+    assert.strictEqual(got.capsuleUrl, 'live');
+    assert.strictEqual(got.iconUrl, null);
+});
+
+check('a throwing getter is skipped rather than fatal', () => {
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({}),
+            GetCachedLandscapeImageURLForApp: () => {
+                throw new Error('moved in this client build');
+            },
+            GetLandscapeImageURLForApp: () => 'live',
+        },
+        () => s.getAppArt(7)
+    );
+    assert.strictEqual(got.capsuleUrl, 'live');
+});
+
+check('a missing or malformed appStore yields no art', () => {
+    const none = { iconUrl: null, capsuleUrl: null };
+    assert.deepStrictEqual(withAppStore(undefined, () => s.getAppArt(7)), none);
+    assert.deepStrictEqual(withAppStore({}, () => s.getAppArt(7)), none);
+    assert.deepStrictEqual(
+        withAppStore({ GetAppOverviewByAppID: () => null }, () =>
+            s.getAppArt(7)
+        ),
+        none
+    );
+    assert.deepStrictEqual(
+        withAppStore(
+            {
+                GetAppOverviewByAppID: () => {
+                    throw new Error('nope');
+                },
+            },
+            () => s.getAppArt(7)
+        ),
+        none
+    );
+});
+
+check('an invalid appid is rejected without touching the store', () => {
+    let called = false;
+    withAppStore(
+        {
+            GetAppOverviewByAppID: () => {
+                called = true;
+                return {};
+            },
+        },
+        () => {
+            assert.deepStrictEqual(s.getAppArt(0), {
+                iconUrl: null,
+                capsuleUrl: null,
+            });
+            assert.deepStrictEqual(s.getAppArt(NaN), {
+                iconUrl: null,
+                capsuleUrl: null,
+            });
+        }
+    );
+    assert.strictEqual(called, false);
+});
+
+check('a resolved appid is only looked up once', () => {
+    // The list re-renders on every keystroke and slider drag, so repeating
+    // hundreds of undocumented lookups each time is worth avoiding.
+    let calls = 0;
+    withAppStore(
+        {
+            GetAppOverviewByAppID: () => {
+                calls++;
+                return {};
+            },
+            GetIconURLForApp: () => 'icon',
+        },
+        () => {
+            s.getAppArt(7);
+            s.getAppArt(7);
+            s.getAppArt(7);
+        }
+    );
+    assert.strictEqual(calls, 1);
+});
+
+check('the art slot has a width for every mode', () => {
+    // The row reserves the slot whether or not art loads, so a list of mixed
+    // games does not shift left and right as images arrive.
+    for (const mode of ['icon', 'capsule']) {
+        assert.ok(s.ROW_ART_SIZE[mode].width > 0, mode);
+        assert.ok(s.ROW_ART_SIZE[mode].height > 0, mode);
+    }
+    assert.strictEqual(s.ROW_ART_SIZE.none.width, 0);
+    assert.ok(s.ROW_ART_SIZE[s.DEFAULT_LIBRARY_VIEW.rowArt]);
+});
+
 if (failures.length) {
     console.log(`FAIL: ${failures.length} check(s) failed\n`);
     for (const failure of failures) console.log(`  - ${failure}`);

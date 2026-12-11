@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getAllStats } from '../../hooks/Cache';
+import { getAllStats, getLibraryView, libraryViewKey } from '../../hooks/Cache';
+import { useCachedSetting } from '../../hooks/useCachedSetting';
+import { DEFAULT_LIBRARY_VIEW, LibraryView } from '../../services/libraryView';
+import { resetAppArtCache } from '../../services/appArt';
 import { HLTBStats } from '../../hooks/GameInfoData';
 import {
     collectionMembers,
@@ -37,6 +40,9 @@ export const useLibraryRows = () => {
         setLoading(true);
         try {
             setReadable(isLibraryReadable());
+            // Artwork may have been changed since the last read, and a refresh is
+            // the user asking for current information.
+            resetAppArtCache();
             setApps(getLibraryApps());
             setCollections(getCollections());
             setStats(await getAllStats());
@@ -60,6 +66,17 @@ export const useLibraryRows = () => {
         [apps, stats, filters, collections]
     );
 
+    /*
+      A stored view preference rather than component state, so the choice
+      survives leaving the page -- and read through useCachedSetting, so it
+      updates live like every other setting.
+    */
+    const view = useCachedSetting<LibraryView>(
+        libraryViewKey,
+        getLibraryView,
+        DEFAULT_LIBRARY_VIEW
+    );
+
     // Recomputed with the rows rather than inside the view, so the footnote can
     // never disagree with the list it is describing.
     const totals: LibraryTotals = useMemo(() => totalsFor(rows), [rows]);
@@ -71,6 +88,7 @@ export const useLibraryRows = () => {
     return {
         rows,
         totals,
+        view,
         collections,
         totalApps: apps.length,
         filters,

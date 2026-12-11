@@ -34,13 +34,29 @@ function makeLocalStorage() {
  * have moved, and it is the case worth exercising rather than avoiding.
  */
 function makeDFL(record) {
+    /*
+      Forwards className and style rather than dropping them.
+
+      Not cosmetic: the library page builds its scroll container by putting
+      Steam's scroll classes and an overflow rule on a Focusable, and a stub
+      that discarded those props would make the harness unable to tell a page
+      that scrolls from one that does not -- it would be asserting on the stub
+      instead of on the page.
+    */
     const component = (name) =>
-        function Stub(props) {
+        function Stub({ children, className, style, ...rest }) {
             record.rendered.push(name);
             return React.createElement(
                 'div',
-                { 'data-stub': name },
-                props && props.children
+                {
+                    'data-stub': name,
+                    className,
+                    style,
+                    // Steam reads this to pick a navigation axis, and the page
+                    // sets it, so it should survive into the output too.
+                    'flow-children': rest['flow-children'],
+                },
+                children
             );
         };
 
@@ -65,6 +81,18 @@ function makeDFL(record) {
 
     const dfl = {
         staticClasses: { Title: 'stub-title' },
+        /*
+          Steam's scroll classes, which the library page uses to build its
+          scroll container. Present here so the harness renders the normal path
+          rather than only the degraded one; the page resolves them defensively
+          because a real client can genuinely lack them.
+        */
+        scrollClasses: {
+            ScrollPanel: 'stub-scroll-panel',
+            ScrollY: 'stub-scroll-y',
+            ScrollX: 'stub-scroll-x',
+            ScrollBoth: 'stub-scroll-both',
+        },
         Navigation: { Navigate: () => {}, NavigateToExternalWeb: () => {} },
         Router: { CloseSideMenus: () => {} },
         afterPatch: (target, prop, handler) => {

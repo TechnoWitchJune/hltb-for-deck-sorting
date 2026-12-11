@@ -1,11 +1,15 @@
 import { Focusable, Navigation, Router } from '@decky/ui';
 import { LibraryRow, SortKey } from '../../services/librarySort';
+import { RowArt } from '../../services/libraryView';
 import useLocalization from '../../hooks/useLocalization';
+import { RowArtwork } from './RowArtwork';
 
 type LibraryRowItemProps = {
     row: LibraryRow;
     /** Highlighted because it is the column being sorted on. */
     sortKey: SortKey;
+    /** Which artwork, if any, leads the row. */
+    rowArt: RowArt;
     onFix: (row: LibraryRow) => void;
 };
 
@@ -24,6 +28,7 @@ const cell = (emphasis: boolean) => ({
 export const LibraryRowItem = ({
     row,
     sortKey,
+    rowArt,
     onFix,
 }: LibraryRowItemProps) => {
     const lang = useLocalization();
@@ -63,6 +68,7 @@ export const LibraryRowItem = ({
             onSecondaryActionDescription={lang('fixMatch')}
             onSecondaryButton={() => onFix(row)}
         >
+            <RowArtwork appId={app.appId} mode={rowArt} />
             <div
                 style={{
                     flex: '1 1 auto',

@@ -5,12 +5,16 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase10-clean-style-tweaks.zip` | Everything so far, plus padding/spacing/offset on the clean layouts and one-line labels for the top bar. **Install this one.** |
+| `phase11-scroll-art-and-totals.zip` | Everything so far, plus a scrollable sort/filter page with game art, heading totals and a flatter footer. **Install this one.** |
 
 Note that the clean layouts previously took their inset from a hardcoded
 `5px 35px` on the list. That is now the padding setting, which defaults to
 14px, so those layouts will look a little different on first run until you set
 padding where you want it.
+
+The sort/filter page has an **Artwork** dropdown: icons (default), capsules, or
+none. Capsule art comes from Steam's own cache, so a game Steam has no
+landscape image for shows an empty slot rather than a broken one.
 
 The collection dropdown appears on the sort/filter page only if you have your
 own Steam collections, and lists each with its game count. Pick one and sort by

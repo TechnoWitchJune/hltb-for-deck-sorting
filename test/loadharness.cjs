@@ -150,13 +150,15 @@ function renderOnce(label, element) {
         ({ renderToStaticMarkup } = require('react-dom/server'));
     } catch {
         notes.push(`${label}: skipped, react-dom is not installed`);
-        return;
+        return null;
     }
     try {
         const html = renderToStaticMarkup(element);
         notes.push(`${label}: rendered ${html.length} chars`);
+        return html;
     } catch (error) {
         failures.push(`${label} threw while rendering: ${trace(error)}`);
+        return null;
     }
 }
 
@@ -165,7 +167,31 @@ if (instance && instance.content) {
 }
 const libraryRoute = record.routes.find((r) => r.path.includes('library'));
 if (libraryRoute && typeof libraryRoute.component === 'function') {
-    renderOnce('library page', React.createElement(libraryRoute.component));
+    const html = renderOnce(
+        'library page',
+        React.createElement(libraryRoute.component)
+    );
+
+    /*
+      The library page is a full-screen route, and nothing above it creates a
+      scroll container -- PanelSection accepts no style or className and
+      assumes one already exists. Without the wrapper the page is stuck on its
+      first screen on a device, with the totals unreachable, and that is
+      invisible to a render that merely does not throw. So assert the container
+      is actually there.
+    */
+    if (html !== null) {
+        if (!/overflow-y:\s*scroll/.test(html)) {
+            failures.push(
+                'the library page has no scroll container; it will be stuck on its first screen'
+            );
+        }
+        if (!html.includes('stub-scroll-panel')) {
+            failures.push(
+                "the library page did not apply Steam's scroll classes, so gamepad focus will not follow the view"
+            );
+        }
+    }
 }
 
 // --------------------------------------------------------------- teardown

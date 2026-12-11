@@ -3,6 +3,7 @@ import { HLTBStyle } from './useStyle';
 import { HLTBOverride, HLTBStats, hydrateStats } from './GameInfoData';
 import { StatPreferences } from './useStatPreferences';
 import { HLTBAppearance, DEFAULT_APPEARANCE } from '../services/appearance';
+import { DEFAULT_LIBRARY_VIEW, LibraryView } from '../services/libraryView';
 import {
     notifyCacheChange as notify,
     subscribeToCache,
@@ -29,6 +30,7 @@ export const appearanceKey = 'hltb-appearance';
 export const overridesKey = 'hltb-overrides';
 export const librarySnapshotKey = 'hltb-library-snapshot';
 export const autoFetchKey = 'hltb-auto-fetch';
+export const libraryViewKey = 'hltb-library-view';
 
 /**
  * Settings keys share one store with the per-game rows, which are keyed by a
@@ -45,6 +47,7 @@ const PRESERVED_KEYS = [
     appearanceKey,
     overridesKey,
     autoFetchKey,
+    libraryViewKey,
 ];
 
 localforage.config({
@@ -129,6 +132,20 @@ export async function getAppearance(): Promise<HLTBAppearance> {
  */
 export async function getAutoFetch(): Promise<boolean> {
     return (await localforage.getItem<boolean>(autoFetchKey)) === true;
+}
+
+/**
+ * How the sort/filter list draws its rows.
+ *
+ * A view preference rather than a filter, so it is stored apart from them and
+ * survives "Reset filters" -- which resets what the list contains, not how it
+ * looks.
+ */
+export async function getLibraryView(): Promise<LibraryView> {
+    const stored = await localforage.getItem<Partial<LibraryView>>(
+        libraryViewKey
+    );
+    return { ...DEFAULT_LIBRARY_VIEW, ...(stored ?? {}) };
 }
 
 export async function getOverrides(): Promise<Record<string, HLTBOverride>> {
