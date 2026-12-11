@@ -5,7 +5,15 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase11-scroll-art-and-totals.zip` | Everything so far, plus a scrollable sort/filter page with game art, heading totals and a flatter footer. **Install this one.** |
+| `phase12-playbar-style.zip` | Everything so far, plus a **Play bar** style that sits beside the play time instead of over the art. **Install this one.** |
+
+The Play bar style starts at the plugin's anchor point, immediately below the
+artwork. Nothing in a plugin can measure where the play-time block ends or the
+settings button begins — both move with the window size and the length of the
+recorded play time — so use **Move strip left/right** and **Move stats
+up/down** to slide it into the gap, and **Space between rows** (now negative as
+well as positive) to squeeze it narrower. Set **Background opacity** to 0 so it
+reads as part of Steam's bar rather than a panel over it.
 
 Note that the clean layouts previously took their inset from a hardcoded
 `5px 35px` on the list. That is now the padding setting, which defaults to

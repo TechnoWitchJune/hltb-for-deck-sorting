@@ -43,6 +43,58 @@ export default (
     padding: var(--hltb-padding, 6px) 0;
 }
 
+/*
+  A strip in the play bar, below the artwork.
+
+  The only layout that covers no art: it sits in the band that holds the Play
+  button, the play-time block and the settings button, filling the empty space
+  between the last two.
+
+  Anchored downwards from where this plugin is spliced into Steam's page --
+  which is immediately below the artwork, the same line the top bar is hung
+  upwards from. That is the only reference point available. Nothing here can
+  measure where the play-time block ends or the settings button begins: both
+  move with the window size, the length of the recorded play time, and whether
+  the game is installed. So the position is reached with the two offset
+  sliders rather than computed, and both default to the anchor.
+
+  The fill comes from the same background colour and opacity settings as every
+  other layout, so it arrives as a translucent panel by default. Setting the
+  opacity to 0 is what makes it read as part of Steam's own bar rather than
+  something laid over it, which is probably what you want here -- the fallback
+  below is only reached if the wrapper's variables are missing entirely.
+*/
+.hltb-info-playbar {
+    background: var(--hltb-background, transparent);
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: fit-content;
+    height: fit-content;
+    border: none;
+    box-sizing: border-box;
+    padding: var(--hltb-padding, 0px);
+    white-space: nowrap;
+    /* Both offsets on the container, so one transform moves the whole strip. */
+    transform: translate(
+        var(--hltb-playbar-x, 0px),
+        var(--hltb-text-offset, 0px)
+    );
+    z-index: 1;
+}
+
+/*
+  The list carries no transform of its own here. In the other layouts the
+  vertical offset is applied to the list; for this one it is part of the
+  container's translate above, and leaving both in place would move the strip
+  twice for one slider.
+*/
+.hltb-info-playbar ul {
+    padding: 0;
+    margin: 0;
+    transform: none;
+}
+
 .hltb-info-absolute {
     position: absolute;
     display: none;
@@ -134,7 +186,6 @@ export default (
     flex-direction: column;
     align-items: stretch;
     flex: 0 0 auto;
-    gap: var(--hltb-row-gap, 2px);
     padding: 0;
     margin: 0;
     transform: translateY(var(--hltb-text-offset, 0px));
@@ -148,10 +199,27 @@ export default (
   would let the outermost stats drift to the screen edges at a low value.
 */
 .hltb-info-clean-default ul {
-    gap: var(--hltb-row-gap, 2px);
     padding: 0 35px;
     margin: 0;
     transform: translateY(var(--hltb-text-offset, 0px));
+}
+
+/*
+  Spacing is a margin on every item after the first, not a flex gap.
+
+  A flex gap cannot be negative, and the horizontal layouts need to close up
+  between the four stats right up -- past zero, to overlap -- to fit a narrow
+  slot. A margin takes any value, so the one control covers tightening and
+  loosening instead of bottoming out at "touching".
+*/
+.hltb-info-vertical ul li + li,
+.hltb-info-clean ul li + li {
+    margin-top: var(--hltb-row-gap, 2px);
+}
+
+.hltb-info-clean-default ul li + li,
+.hltb-info-playbar ul li + li {
+    margin-left: var(--hltb-row-gap, 2px);
 }
 
 /*
@@ -181,7 +249,6 @@ export default (
     flex-direction: column;
     align-items: stretch;
     flex: 0 0 auto;
-    gap: var(--hltb-row-gap, 2px);
     padding: 0;
     margin: 0;
     list-style: none;

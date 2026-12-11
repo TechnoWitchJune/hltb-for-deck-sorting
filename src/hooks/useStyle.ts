@@ -9,6 +9,12 @@ export type HLTBStyle =
     // One stat per row, as a column on the right-hand side (or the left).
     | 'vertical-right'
     | 'vertical-left'
+    /*
+      A horizontal strip in the play bar below the artwork, in the gap between
+      the play-time block and the settings button. The only layout that covers
+      no art at all, which is the point of it.
+    */
+    | 'playbar'
     | null;
 
 export const useStyle = () =>

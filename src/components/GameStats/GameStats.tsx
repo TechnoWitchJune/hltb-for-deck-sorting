@@ -87,6 +87,9 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
         case 'vertical-left':
             hltbInfoStyle = 'hltb-info-vertical';
             break;
+        case 'playbar':
+            hltbInfoStyle = 'hltb-info-playbar';
+            break;
     }
     const hltbInfoPosition =
         hltbStyle === 'clean-left'
@@ -94,19 +97,22 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
             : hltbStyle === 'vertical-left'
             ? 'hltb-info-vertical-left'
             : '';
-    const btnStyle =
-        hltbStyle === 'default' || hltbStyle === 'clean-default'
-            ? ''
-            : 'hltb-details-btn-clean';
     const isVertical =
         hltbStyle === 'vertical-right' || hltbStyle === 'vertical-left';
     /*
-      Inline labels are only offered on the top bar, so the class is only
-      applied there -- a stored `true` must not leak into a layout whose control
-      for it is hidden, or the setting becomes invisible and unexplainable.
+      Inline labels are offered on the horizontal strips only, so the class is
+      only applied there -- a stored `true` must not leak into a layout whose
+      control for it is hidden, or the setting becomes invisible and
+      unexplainable. They matter most in the play bar, where the slot is a gap
+      in someone else's row and height is the scarcest thing there is.
     */
-    const inlineLabels =
-        hltbStyle === 'clean-default' && appearance.inlineLabels;
+    const isHorizontalBar =
+        hltbStyle === 'clean-default' || hltbStyle === 'playbar';
+    const inlineLabels = isHorizontalBar && appearance.inlineLabels;
+    const btnStyle =
+        isHorizontalBar || hltbStyle === 'default'
+            ? ''
+            : 'hltb-details-btn-clean';
 
     /*
       The per-stat rows carry their visibility inline, which overrides the

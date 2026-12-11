@@ -57,6 +57,16 @@ export type HLTBAppearance = {
      */
     inlineLabels: boolean;
     /**
+     * Slide the play-bar strip left or right, in px. Negative is left.
+     *
+     * The strip is anchored to where this plugin is spliced into Steam's page,
+     * which is the only reference point available -- nothing here can measure
+     * where the play-time block ends or where the settings button begins, and
+     * both move with the window size and the length of the play time. So the
+     * gap between them is found by sliding, not calculated.
+     */
+    playbarOffsetX: number;
+    /**
      * Height of the vertical bar, as a percentage of screen height.
      *
      * The bar is anchored upwards from the point this plugin is spliced into
@@ -83,6 +93,7 @@ export const DEFAULT_APPEARANCE: HLTBAppearance = {
     rowGap: 2,
     textOffset: 0,
     inlineLabels: false,
+    playbarOffsetX: 0,
     /*
       55 matches the offset upstream's floating layouts use to sit on the art,
       which is the one measurement of Steam's app page this project has that was
@@ -158,6 +169,7 @@ export function appearanceVars(
         '--hltb-padding': `${appearance.padding}px`,
         '--hltb-row-gap': `${appearance.rowGap}px`,
         '--hltb-text-offset': `${appearance.textOffset}px`,
+        '--hltb-playbar-x': `${appearance.playbarOffsetX}px`,
         '--hltb-bar-height': `${appearance.barHeightPercent}vh`,
         // 'inherit' keeps the Steam UI's own value when nothing is chosen.
         '--hltb-font-family': appearance.fontFamily || 'inherit',

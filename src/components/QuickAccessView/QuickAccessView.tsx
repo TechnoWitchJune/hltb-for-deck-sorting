@@ -42,6 +42,7 @@ export const QuickAccessView = () => {
         { data: 3, label: lang('cleanDefault'), value: 'clean-default' },
         { data: 4, label: lang('verticalRight'), value: 'vertical-right' },
         { data: 5, label: lang('verticalLeft'), value: 'vertical-left' },
+        { data: 6, label: lang('playbar'), value: 'playbar' },
     ] as const;
 
     /*
@@ -55,7 +56,8 @@ export const QuickAccessView = () => {
         style === 'clean-left' ||
         style === 'clean-default' ||
         style === 'vertical-right' ||
-        style === 'vertical-left';
+        style === 'vertical-left' ||
+        style === 'playbar';
     const isVertical = style === 'vertical-right' || style === 'vertical-left';
     /*
       Padding, row spacing and the vertical nudge apply to every layout that
@@ -64,9 +66,13 @@ export const QuickAccessView = () => {
       measurement the others do not have.
     */
     const hasOwnBox = isFloating;
-    // The top bar is the one layout where inline labels are an improvement
-    // rather than a widening; see the note on inlineLabels in appearance.ts.
-    const isTopBar = style === 'clean-default';
+    /*
+      Inline labels suit the horizontal strips, where stacking costs height and
+      height is what is scarce; in a narrow floating column the same change
+      only widens the box over the artwork. See inlineLabels in appearance.ts.
+    */
+    const isHorizontalBar = style === 'clean-default' || style === 'playbar';
+    const isPlaybar = style === 'playbar';
 
     const fontOptions = FONT_CHOICES.map((choice, index) => ({
         data: index,
@@ -309,8 +315,14 @@ export const QuickAccessView = () => {
                             label={lang('rowGap')}
                             description={`${appearance.rowGap}px`}
                             value={appearance.rowGap}
-                            min={0}
-                            max={40}
+                            /*
+                              Negative closes the space up past touching, so a
+                              horizontal strip can be squeezed into a narrow
+                              slot. Implemented as a margin rather than a flex
+                              gap for exactly this reason -- see style.tsx.
+                            */
+                            min={-100}
+                            max={100}
                             step={2}
                             showValue={false}
                             onChange={(rowGap: number) =>
@@ -348,7 +360,40 @@ export const QuickAccessView = () => {
                         />
                     </PanelSectionRow>
                 )}
-                {isTopBar && (
+                {isPlaybar && (
+                    <PanelSectionRow>
+                        <SliderField
+                            label={lang('playbarOffsetX')}
+                            description={
+                                appearance.playbarOffsetX === 0
+                                    ? lang('playbarOffsetXAnchored')
+                                    : `${Math.abs(
+                                          appearance.playbarOffsetX
+                                      )}px ${
+                                          appearance.playbarOffsetX < 0
+                                              ? lang('playbarOffsetXLeft')
+                                              : lang('playbarOffsetXRight')
+                                      }`
+                            }
+                            value={appearance.playbarOffsetX}
+                            /*
+                              Wide enough to cross the bar either way. The slot
+                              this is aimed at moves with the window size and
+                              the length of the recorded play time, so the
+                              range has to cover finding it rather than nudging
+                              a known position.
+                            */
+                            min={-600}
+                            max={600}
+                            step={10}
+                            showValue={false}
+                            onChange={(playbarOffsetX: number) =>
+                                setAppearance({ playbarOffsetX })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {isHorizontalBar && (
                     <PanelSectionRow>
                         <ToggleField
                             label={lang('inlineLabels')}
