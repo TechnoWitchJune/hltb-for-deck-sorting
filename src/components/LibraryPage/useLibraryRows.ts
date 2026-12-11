@@ -2,15 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getAllStats } from '../../hooks/Cache';
 import { HLTBStats } from '../../hooks/GameInfoData';
 import {
+    collectionMembers,
+    getCollections,
     getLibraryApps,
     isLibraryReadable,
     LibraryApp,
+    LibraryCollection,
 } from '../../services/library';
 import {
     DEFAULT_FILTERS,
     LibraryFilters,
     LibraryRow,
+    LibraryTotals,
     prepareRows,
+    totalsFor,
 } from '../../services/librarySort';
 
 /**
@@ -23,6 +28,7 @@ import {
 export const useLibraryRows = () => {
     const [apps, setApps] = useState<LibraryApp[]>([]);
     const [stats, setStats] = useState<Record<string, HLTBStats>>({});
+    const [collections, setCollections] = useState<LibraryCollection[]>([]);
     const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_FILTERS);
     const [loading, setLoading] = useState(true);
     const [readable, setReadable] = useState(true);
@@ -32,6 +38,7 @@ export const useLibraryRows = () => {
         try {
             setReadable(isLibraryReadable());
             setApps(getLibraryApps());
+            setCollections(getCollections());
             setStats(await getAllStats());
         } finally {
             setLoading(false);
@@ -43,9 +50,19 @@ export const useLibraryRows = () => {
     }, [refresh]);
 
     const rows: LibraryRow[] = useMemo(
-        () => prepareRows(apps, stats, filters),
-        [apps, stats, filters]
+        () =>
+            prepareRows(
+                apps,
+                stats,
+                filters,
+                collectionMembers(collections, filters.collection)
+            ),
+        [apps, stats, filters, collections]
     );
+
+    // Recomputed with the rows rather than inside the view, so the footnote can
+    // never disagree with the list it is describing.
+    const totals: LibraryTotals = useMemo(() => totalsFor(rows), [rows]);
 
     const update = useCallback((patch: Partial<LibraryFilters>) => {
         setFilters((current) => ({ ...current, ...patch }));
@@ -53,6 +70,8 @@ export const useLibraryRows = () => {
 
     return {
         rows,
+        totals,
+        collections,
         totalApps: apps.length,
         filters,
         update,

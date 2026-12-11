@@ -29,6 +29,14 @@ export type LibraryFilters = {
     maxHours: number;
     /** Case-insensitive substring of the title. */
     search: string;
+    /**
+     * Id of the Steam collection to restrict to, or '' for the whole library.
+     *
+     * Held as an id rather than as the member list, so that this stays a small
+     * plain value and the membership is resolved by the caller at the point it
+     * reads the store. See collectionMembers in ./library.
+     */
+    collection: string;
 };
 
 export const DEFAULT_FILTERS: LibraryFilters = {
@@ -40,6 +48,7 @@ export const DEFAULT_FILTERS: LibraryFilters = {
     minHours: 0,
     maxHours: Number.POSITIVE_INFINITY,
     search: '',
+    collection: '',
 };
 
 export type LibraryRow = {
@@ -85,9 +94,13 @@ export function hasAnyTime(row: LibraryRow): boolean {
     );
 }
 
+/**
+ * @param members appids of the chosen collection, or null for no restriction.
+ */
 export function applyFilters(
     rows: readonly LibraryRow[],
-    filters: LibraryFilters
+    filters: LibraryFilters,
+    members: ReadonlySet<number> | null = null
 ): LibraryRow[] {
     const needle = filters.search.trim().toLowerCase();
     const minSeconds = Math.max(0, filters.minHours) * 3600;
@@ -97,6 +110,7 @@ export function applyFilters(
     const bounded = minSeconds > 0 || Number.isFinite(maxSeconds);
 
     return rows.filter((row) => {
+        if (members && !members.has(row.app.appId)) return false;
         if (needle && !row.app.title.toLowerCase().includes(needle)) {
             return false;
         }
@@ -172,7 +186,78 @@ export function buildRows(
 export function prepareRows(
     apps: readonly LibraryApp[],
     stats: Record<string, HLTBStats>,
-    filters: LibraryFilters
+    filters: LibraryFilters,
+    members: ReadonlySet<number> | null = null
 ): LibraryRow[] {
-    return sortRows(applyFilters(buildRows(apps, stats), filters), filters);
+    return sortRows(
+        applyFilters(buildRows(apps, stats), filters, members),
+        filters
+    );
+}
+
+/** One summed stat, with the number of games that actually contributed. */
+export type StatTotal = {
+    seconds: number;
+    games: number;
+};
+
+export type LibraryTotals = {
+    main: StatTotal;
+    mainPlus: StatTotal;
+    complete: StatTotal;
+    allStyles: StatTotal;
+    /** Rows in the filtered list, contributing or not. */
+    rows: number;
+    /** Rows with no usable time at all, so absent from every sum. */
+    withoutData: number;
+};
+
+/**
+ * Sum each stat across the filtered rows.
+ *
+ * Each total carries its own game count, because the four have different
+ * denominators: HLTB has a main-story time for far more games than it has a
+ * completionist one. A single "across N games" figure next to four sums would
+ * overstate the smaller ones, which for a backlog estimate is the error that
+ * actually matters -- it is the difference between a plan and a wish.
+ */
+export function totalsFor(rows: readonly LibraryRow[]): LibraryTotals {
+    const totals: LibraryTotals = {
+        main: { seconds: 0, games: 0 },
+        mainPlus: { seconds: 0, games: 0 },
+        complete: { seconds: 0, games: 0 },
+        allStyles: { seconds: 0, games: 0 },
+        rows: rows.length,
+        withoutData: 0,
+    };
+
+    const keys = ['main', 'mainPlus', 'complete', 'allStyles'] as const;
+    for (const row of rows) {
+        if (!hasAnyTime(row)) totals.withoutData += 1;
+        for (const key of keys) {
+            const seconds = secondsFor(row, key);
+            if (seconds > 0) {
+                totals[key].seconds += seconds;
+                totals[key].games += 1;
+            }
+        }
+    }
+    return totals;
+}
+
+/**
+ * Seconds as a readable span of hours, for a total rather than one game.
+ *
+ * Totals run to thousands of hours, where a decimal place is noise, so it is
+ * dropped above 100 hours. Days are appended once the number of hours stops
+ * being something anyone can picture.
+ */
+export function formatTotalHours(seconds: number): string {
+    const hours = seconds / 3600;
+    if (hours <= 0) return '0 h';
+    const text =
+        hours < 100 ? `${hours.toFixed(1)} h` : `${Math.round(hours)} h`;
+    if (hours < 48) return text;
+    // Days of continuous play, which is how long a backlog actually reads.
+    return `${text} (${(hours / 24).toFixed(1)} d)`;
 }

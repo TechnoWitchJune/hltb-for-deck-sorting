@@ -12,7 +12,7 @@ import commonjs from '@rollup/plugin-commonjs';
 import nodeResolve from '@rollup/plugin-node-resolve';
 
 export default {
-    input: 'src/services/librarySort.ts',
+    input: 'test/librarysort.entry.ts',
     output: {
         file: 'test/build/librarysort.cjs',
         format: 'cjs',
@@ -31,7 +31,11 @@ export default {
             esModuleInterop: true,
             allowSyntheticDefaultImports: true,
             skipLibCheck: true,
-            include: ['src/services/**/*.ts', 'src/hooks/GameInfoData.ts'],
+            include: [
+                'src/services/**/*.ts',
+                'src/hooks/GameInfoData.ts',
+                'test/**/*.ts',
+            ],
         }),
     ],
 };

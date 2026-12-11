@@ -12,6 +12,7 @@ import { useState } from 'react';
 import useLocalization from '../../hooks/useLocalization';
 import {
     DataFilter,
+    formatTotalHours,
     InstallFilter,
     LibraryRow,
     SortDirection,
@@ -39,6 +40,8 @@ export const LibraryPage = () => {
     const lang = useLocalization();
     const {
         rows,
+        totals,
+        collections,
         totalApps,
         filters,
         update,
@@ -82,6 +85,17 @@ export const LibraryPage = () => {
         { data: 'all', label: lang('filterAll') },
         { data: 'steam', label: lang('filterSteam') },
         { data: 'shortcut', label: lang('filterShortcut') },
+    ];
+    /*
+      '' is the whole library. Only shown at all when the user actually has
+      collections, since a dropdown whose only entry is "All" is just noise.
+    */
+    const collectionOptions: { data: string; label: string }[] = [
+        { data: '', label: lang('filterAllCollections') },
+        ...collections.map((collection) => ({
+            data: collection.id,
+            label: `${collection.name} (${collection.appIds.length})`,
+        })),
     ];
 
     const maxSliderValue = Number.isFinite(filters.maxHours)
@@ -154,6 +168,20 @@ export const LibraryPage = () => {
                         />
                     </Focusable>
                 </PanelSectionRow>
+                {collections.length > 0 && (
+                    <PanelSectionRow>
+                        <Focusable>
+                            <Dropdown
+                                rgOptions={collectionOptions}
+                                selectedOption={filters.collection}
+                                onChange={(o) =>
+                                    updateFilters({ collection: o.data })
+                                }
+                                strDefaultLabel={lang('filterCollection')}
+                            />
+                        </Focusable>
+                    </PanelSectionRow>
+                )}
                 {filters.sortKey !== 'name' && (
                     <PanelSectionRow>
                         <SliderField
@@ -305,6 +333,71 @@ export const LibraryPage = () => {
                         </DialogButton>
                     </Focusable>
                 </PanelSectionRow>
+
+                {/*
+                  Totals for the whole filtered list, not just the rows drawn
+                  so far -- "show more" is a rendering cap and must not change
+                  what the sum means.
+
+                  Each line carries its own game count because the four stats
+                  have different coverage on HLTB, and a backlog estimate that
+                  quietly sums 80 games while implying 200 is worse than no
+                  estimate at all.
+                */}
+                {rows.length > 0 && (
+                    <PanelSectionRow>
+                        <div
+                            style={{
+                                marginTop: '0.75em',
+                                paddingTop: '0.5em',
+                                borderTop: '1px solid rgba(255,255,255,0.12)',
+                                fontSize: '0.8em',
+                                opacity: 0.75,
+                            }}
+                        >
+                            <div
+                                style={{
+                                    textTransform: 'uppercase',
+                                    marginBottom: '0.3em',
+                                }}
+                            >
+                                {lang('totalsHeading')}
+                            </div>
+                            {(
+                                [
+                                    ['mainStory', totals.main],
+                                    ['mainPlusExtras', totals.mainPlus],
+                                    ['completionist', totals.complete],
+                                    ['allStyles', totals.allStyles],
+                                ] as const
+                            ).map(([labelKey, total]) => (
+                                <div
+                                    key={labelKey}
+                                    style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        gap: '1em',
+                                    }}
+                                >
+                                    <span>{lang(labelKey)}</span>
+                                    <span>
+                                        {formatTotalHours(total.seconds)}
+                                        {` · ${total.games}/${
+                                            totals.rows
+                                        } ${lang('totalsGames')}`}
+                                    </span>
+                                </div>
+                            ))}
+                            {totals.withoutData > 0 && (
+                                <div style={{ marginTop: '0.3em' }}>
+                                    {`${totals.withoutData} ${lang(
+                                        'totalsNoData'
+                                    )}`}
+                                </div>
+                            )}
+                        </div>
+                    </PanelSectionRow>
+                )}
             </PanelSection>
         </div>
     );

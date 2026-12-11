@@ -25,6 +25,14 @@ type UnknownOverview = {
     BIsModOrShortcut?: () => boolean;
 };
 
+type UnknownCollection = {
+    id?: unknown;
+    displayName?: unknown;
+    /** Present on most builds. `visibleApps` hides what the user has hidden. */
+    allApps?: UnknownOverview[];
+    visibleApps?: UnknownOverview[];
+};
+
 declare global {
     // eslint-disable-next-line no-var
     var collectionStore:
@@ -32,8 +40,87 @@ declare global {
               allAppsCollection?: {
                   allApps?: UnknownOverview[];
               };
+              /**
+               * The user's own collections, which is what "Backlog" or
+               * "Finished" live in. Steam's dynamic collections (Installed,
+               * Favorites, per-genre) are held elsewhere and deliberately not
+               * read: the install filter already covers the one that matters
+               * here, and the rest change shape between builds.
+               */
+              userCollections?: UnknownCollection[];
           }
         | undefined;
+}
+
+/** A user-made Steam collection, as much of it as this plugin needs. */
+export type LibraryCollection = {
+    id: string;
+    name: string;
+    appIds: number[];
+};
+
+/**
+ * The user's collections, each with the appids it contains.
+ *
+ * Same contract as getLibraryApps: an unreadable or unexpected store yields an
+ * empty list rather than throwing, so a Steam update that moves this can only
+ * cost the collection filter rather than the whole page.
+ */
+export function getCollections(): LibraryCollection[] {
+    const raw = globalThis.collectionStore?.userCollections;
+    if (!Array.isArray(raw)) return [];
+
+    const out: LibraryCollection[] = [];
+    for (const collection of raw) {
+        const id =
+            typeof collection?.id === 'string' ? collection.id : undefined;
+        const name =
+            typeof collection?.displayName === 'string'
+                ? collection.displayName.trim()
+                : '';
+        if (!id || !name) continue;
+
+        // visibleApps first: a game the user hid from a collection should not
+        // reappear here just because this plugin is doing the reading.
+        const apps = Array.isArray(collection.visibleApps)
+            ? collection.visibleApps
+            : collection.allApps;
+        if (!Array.isArray(apps)) continue;
+
+        const appIds: number[] = [];
+        const seen = new Set<number>();
+        for (const app of apps) {
+            const appId = Number(app?.appid);
+            if (!Number.isFinite(appId) || appId <= 0) continue;
+            if (seen.has(appId)) continue;
+            seen.add(appId);
+            appIds.push(appId);
+        }
+        if (!appIds.length) continue;
+
+        out.push({ id, name, appIds });
+    }
+
+    return out.sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+    );
+}
+
+/**
+ * The appids in one collection, or null when it should not constrain anything.
+ *
+ * null for both "no collection chosen" and "the chosen collection no longer
+ * exists". The second matters: a collection can be deleted or renamed while
+ * this page is open, and showing the whole library is a better answer than
+ * showing nothing with no explanation.
+ */
+export function collectionMembers(
+    collections: readonly LibraryCollection[],
+    collectionId: string
+): Set<number> | null {
+    if (!collectionId) return null;
+    const found = collections.find((c) => c.id === collectionId);
+    return found ? new Set(found.appIds) : null;
 }
 
 function toLibraryApp(raw: UnknownOverview): LibraryApp | null {

@@ -201,6 +201,119 @@ check('an already-current row is passed through untouched', () => {
     assert.strictEqual(row.lastUpdatedAt.getTime(), when.getTime());
 });
 
+// ------------------------------------------------ reading collections
+
+/*
+  collectionStore is an undocumented SteamUI global, so the contract here is
+  that a shape we did not expect costs the collection filter and nothing else.
+*/
+
+function withStore(store, fn) {
+    const had = Object.prototype.hasOwnProperty.call(
+        globalThis,
+        'collectionStore'
+    );
+    const previous = globalThis.collectionStore;
+    globalThis.collectionStore = store;
+    try {
+        return fn();
+    } finally {
+        if (had) globalThis.collectionStore = previous;
+        else delete globalThis.collectionStore;
+    }
+}
+
+const overview = (appid) => ({ appid, display_name: `Game ${appid}` });
+
+check('collections are read with their appids, sorted by name', () => {
+    const got = withStore(
+        {
+            userCollections: [
+                { id: 'z', displayName: 'Zelda-likes', allApps: [overview(2)] },
+                {
+                    id: 'b',
+                    displayName: 'Backlog',
+                    allApps: [overview(1), overview(3)],
+                },
+            ],
+        },
+        () => c.getCollections()
+    );
+    assert.deepStrictEqual(
+        got.map((x) => x.name),
+        ['Backlog', 'Zelda-likes']
+    );
+    assert.deepStrictEqual(got[0].appIds, [1, 3]);
+});
+
+check('visibleApps wins over allApps', () => {
+    // A game the user hid from a collection should not reappear just because
+    // this plugin is the one doing the reading.
+    const got = withStore(
+        {
+            userCollections: [
+                {
+                    id: 'b',
+                    displayName: 'Backlog',
+                    allApps: [overview(1), overview(2)],
+                    visibleApps: [overview(1)],
+                },
+            ],
+        },
+        () => c.getCollections()
+    );
+    assert.deepStrictEqual(got[0].appIds, [1]);
+});
+
+check('a missing or malformed store yields no collections', () => {
+    assert.deepStrictEqual(withStore(undefined, () => c.getCollections()), []);
+    assert.deepStrictEqual(withStore({}, () => c.getCollections()), []);
+    assert.deepStrictEqual(
+        withStore({ userCollections: 'nope' }, () => c.getCollections()),
+        []
+    );
+});
+
+check('collections without an id, a name or any apps are skipped', () => {
+    const got = withStore(
+        {
+            userCollections: [
+                { displayName: 'No id', allApps: [overview(1)] },
+                { id: 'x', displayName: '   ', allApps: [overview(1)] },
+                { id: 'y', displayName: 'Empty', allApps: [] },
+                { id: 'ok', displayName: 'Keep', allApps: [overview(9)] },
+            ],
+        },
+        () => c.getCollections()
+    );
+    assert.deepStrictEqual(
+        got.map((x) => x.id),
+        ['ok']
+    );
+});
+
+check('duplicate and invalid appids are dropped', () => {
+    const got = withStore(
+        {
+            userCollections: [
+                {
+                    id: 'b',
+                    displayName: 'Backlog',
+                    allApps: [
+                        overview(5),
+                        overview(5),
+                        { appid: 0 },
+                        { appid: 'nope' },
+                        overview(6),
+                    ],
+                },
+            ],
+        },
+        () => c.getCollections()
+    );
+    assert.deepStrictEqual(got[0].appIds, [5, 6]);
+});
+
 if (failures.length) {
     console.log(`FAIL: ${failures.length} check(s) failed\n`);
     for (const failure of failures) console.log(`  - ${failure}`);

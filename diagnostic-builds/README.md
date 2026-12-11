@@ -5,13 +5,18 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase5-unstick-the-cache.zip` | Everything so far, plus recovery from the empty rows the broken builds wrote. **Install this one.** |
+| `phase6-collections-and-totals.zip` | Everything so far, plus filtering the sort page by Steam collection and a totals footnote. **Install this one.** |
 
-The earlier builds recorded "HLTB has no entry for this" for every game in the
-library, and that verdict was treated as settled — so pressing **Fetch all
-data** found nothing to do and the progress bar appeared and vanished again.
-Those rows are now distrusted on read and dated as never checked, so one press
-of the button refetches the library. No need to clear the cache first.
+The collection dropdown appears on the sort/filter page only if you have your
+own Steam collections, and lists each with its game count. Pick one and sort by
+main story to get a backlog in play order.
+
+The footnote under the list totals all four HLTB times across the whole
+filtered set — not just the rows drawn so far, since "show more" is only a
+rendering cap. Each line carries its own game count, because HLTB's coverage
+differs per stat: a completionist total over 40 of 200 games is a different
+claim from a main-story total over 180, and a backlog estimate that hides that
+is worse than none.
 
 Press **Fetch all data** and let it run. If anything goes wrong the line under
 the button now says *why* — "could not reach HowLongToBeat" with a reason, kept
