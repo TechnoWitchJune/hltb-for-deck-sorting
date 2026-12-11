@@ -1,4 +1,3 @@
-import type { ServerAPI } from 'decky-frontend-lib';
 import {
     getAutoFetch,
     getOverrides,
@@ -14,6 +13,7 @@ import {
     selectNewApps,
 } from './library';
 import { isStale, resolveStats, shouldRetry } from './statsResolver';
+import type { NoCorsFetch } from './hltbClient';
 
 /**
  * Filling HLTB times for a whole library.
@@ -100,7 +100,7 @@ async function selectPending(apps: LibraryApp[]): Promise<LibraryApp[]> {
 }
 
 async function runQueue(
-    serverApi: ServerAPI,
+    fetchNoCors: NoCorsFetch,
     apps: LibraryApp[]
 ): Promise<BackfillProgress> {
     progress = {
@@ -127,7 +127,7 @@ async function runQueue(
         try {
             const previous = await getStats(`${app.appId}`);
             const resolved = await resolveStats({
-                serverApi,
+                fetchNoCors,
                 appId: app.appId,
                 rawTitle: app.title,
                 overrides,
@@ -155,7 +155,7 @@ async function runQueue(
 
 /** Fill in every game that needs it. Only ever called from an explicit action. */
 export async function runFullBackfill(
-    serverApi: ServerAPI
+    fetchNoCors: NoCorsFetch
 ): Promise<BackfillProgress> {
     if (progress.running) return { ...progress };
     const apps = getLibraryApps();
@@ -163,18 +163,18 @@ export async function runFullBackfill(
     // Record the library as seen even when nothing needs fetching, so the
     // watcher does not later treat the whole library as new.
     await saveSnapshot(apps);
-    return runQueue(serverApi, pending);
+    return runQueue(fetchNoCors, pending);
 }
 
 /** Fill in one game now, e.g. straight after a manual correction. */
 export async function refreshOne(
-    serverApi: ServerAPI,
+    fetchNoCors: NoCorsFetch,
     app: LibraryApp
 ): Promise<void> {
     const overrides = await getOverrides();
     const previous = await getStats(`${app.appId}`);
     const resolved = await resolveStats({
-        serverApi,
+        fetchNoCors,
         appId: app.appId,
         rawTitle: app.title,
         overrides,
@@ -217,7 +217,7 @@ let lastSeenCount: number | null = null;
  * be the reason a user's Steam is busy at startup.
  */
 export async function syncNewGames(
-    serverApi: ServerAPI
+    fetchNoCors: NoCorsFetch
 ): Promise<BackfillProgress | null> {
     if (progress.running) return null;
     // Read every tick rather than captured at load, so turning the setting on
@@ -249,7 +249,7 @@ export async function syncNewGames(
 
     const pending = await selectPending(added);
     if (!pending.length) return null;
-    return runQueue(serverApi, pending);
+    return runQueue(fetchNoCors, pending);
 }
 
 /**
@@ -262,7 +262,7 @@ export async function syncNewGames(
  * Returns an unsubscribe for onDismount.
  */
 export function startLibraryWatcher(
-    serverApi: ServerAPI,
+    fetchNoCors: NoCorsFetch,
     intervalMs = 60_000
 ): () => void {
     let stopped = false;
@@ -272,7 +272,7 @@ export function startLibraryWatcher(
         try {
             // syncNewGames checks the opt-in itself and returns immediately
             // when it is off, so no work happens on a disabled tick.
-            void syncNewGames(serverApi).catch(() => undefined);
+            void syncNewGames(fetchNoCors).catch(() => undefined);
         } catch {
             // A watcher must never be able to take the plugin down with it.
         }

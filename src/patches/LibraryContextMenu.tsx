@@ -5,7 +5,7 @@ import {
     findInReactTree,
     findModuleChild,
     Patch,
-} from 'decky-frontend-lib';
+} from '@decky/ui';
 
 import { HLTBContextMenuItem } from '../components/HLTBContextMenuItem';
 
@@ -125,23 +125,36 @@ const contextMenuPatch = (LibraryContextMenu: any) => {
     return patches;
 };
 
-export const LibraryContextMenu = fakeRenderComponent(
-    findModuleChild((m) => {
-        if (typeof m !== 'object') return;
-        for (const prop in m) {
-            if (
-                m[prop]?.toString() &&
-                m[prop].toString().includes('().LibraryContextMenu')
-            ) {
-                return Object.values(m).find(
-                    (sibling) =>
-                        sibling?.toString().includes('createElement') &&
-                        sibling?.toString().includes('navigator:')
-                );
+/**
+ * Find SteamUI's own LibraryContextMenu class.
+ *
+ * A function rather than a module-scope constant, which matters more than it
+ * looks. The search below matches on the stringified source of Steam's internal
+ * modules, so it is expected to come up empty on a client build that has moved
+ * them -- and `fakeRenderComponent(undefined).type` throws when it does. At
+ * module scope that exception escapes before definePlugin is ever called, which
+ * aborts the whole bundle: a missing context menu entry would cost the stats
+ * panel, the library page and the backfill as well. Deferring it means the
+ * caller's guard actually has something to guard.
+ */
+export const findLibraryContextMenu = () =>
+    fakeRenderComponent(
+        findModuleChild((m) => {
+            if (typeof m !== 'object') return;
+            for (const prop in m) {
+                if (
+                    m[prop]?.toString() &&
+                    m[prop].toString().includes('().LibraryContextMenu')
+                ) {
+                    return Object.values(m).find(
+                        (sibling) =>
+                            sibling?.toString().includes('createElement') &&
+                            sibling?.toString().includes('navigator:')
+                    );
+                }
             }
-        }
-        return;
-    })
-).type;
+            return;
+        })
+    )?.type;
 
 export default contextMenuPatch;

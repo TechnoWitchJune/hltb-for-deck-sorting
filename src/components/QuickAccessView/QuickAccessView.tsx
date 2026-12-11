@@ -1,4 +1,3 @@
-import type { ServerAPI } from 'decky-frontend-lib';
 import {
     PanelSection,
     PanelSectionRow,
@@ -7,7 +6,7 @@ import {
     DropdownItem,
     ToggleField,
     SliderField,
-} from 'decky-frontend-lib';
+} from '@decky/ui';
 import {
     clearCache,
     hideDetailsKey,
@@ -22,9 +21,7 @@ import { FONT_CHOICES, normalizeHex } from '../../services/appearance';
 import { HexField } from './HexField';
 import { BackfillSection } from './BackfillSection';
 
-type QuickAccessViewProps = { serverApi: ServerAPI };
-
-export const QuickAccessView = ({ serverApi }: QuickAccessViewProps) => {
+export const QuickAccessView = () => {
     const handleClearCache = () => {
         void clearCache();
         Router.CloseSideMenus();
@@ -48,10 +45,10 @@ export const QuickAccessView = ({ serverApi }: QuickAccessViewProps) => {
     ] as const;
 
     /*
-      The panel fill, corner radius and row spacing only have a visible effect
-      on the floating layouts; the default style draws its own bar. Hiding them
-      elsewhere keeps the panel from offering controls that appear to do
-      nothing.
+      The panel fill only has a visible effect on the floating layouts, and the
+      margin and padding only on the vertical one -- the default style draws its
+      own bar across the page, and the clean styles position themselves. Hiding
+      each control where it does nothing keeps the panel honest.
     */
     const isFloating =
         style === 'clean' ||
@@ -74,7 +71,7 @@ export const QuickAccessView = ({ serverApi }: QuickAccessViewProps) => {
 
     return (
         <>
-            <BackfillSection serverApi={serverApi} />
+            <BackfillSection />
 
             <PanelSection>
                 <PanelSectionRow>
@@ -242,18 +239,22 @@ export const QuickAccessView = ({ serverApi }: QuickAccessViewProps) => {
                         />
                     </PanelSectionRow>
                 )}
-                {isFloating && (
+                {isVertical && (
                     <PanelSectionRow>
                         <SliderField
-                            label={lang('cornerRadius')}
-                            description={`${appearance.cornerRadius}px`}
-                            value={appearance.cornerRadius}
+                            label={lang('panelMargin')}
+                            description={
+                                appearance.margin === 0
+                                    ? lang('panelMarginFlush')
+                                    : `${appearance.margin}px`
+                            }
+                            value={appearance.margin}
                             min={0}
-                            max={24}
-                            step={1}
+                            max={60}
+                            step={2}
                             showValue={false}
-                            onChange={(cornerRadius: number) =>
-                                setAppearance({ cornerRadius })
+                            onChange={(margin: number) =>
+                                setAppearance({ margin })
                             }
                         />
                     </PanelSectionRow>
@@ -261,15 +262,15 @@ export const QuickAccessView = ({ serverApi }: QuickAccessViewProps) => {
                 {isVertical && (
                     <PanelSectionRow>
                         <SliderField
-                            label={lang('rowGap')}
-                            description={`${appearance.rowGap}px`}
-                            value={appearance.rowGap}
+                            label={lang('panelPadding')}
+                            description={`${appearance.padding}px`}
+                            value={appearance.padding}
                             min={0}
-                            max={20}
-                            step={1}
+                            max={40}
+                            step={2}
                             showValue={false}
-                            onChange={(rowGap: number) =>
-                                setAppearance({ rowGap })
+                            onChange={(padding: number) =>
+                                setAppearance({ padding })
                             }
                         />
                     </PanelSectionRow>

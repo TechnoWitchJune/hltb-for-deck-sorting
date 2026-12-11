@@ -1,9 +1,10 @@
-import { definePlugin, ServerAPI, staticClasses } from 'decky-frontend-lib';
+import { definePlugin, fetchNoCors, routerHook } from '@decky/api';
+import { staticClasses } from '@decky/ui';
 import { FaGamepad } from 'react-icons/fa';
 import { patchAppPage } from './patches/LibraryApp';
 import { QuickAccessView } from './components/QuickAccessView/QuickAccessView';
 import contextMenuPatch, {
-    LibraryContextMenu,
+    findLibraryContextMenu,
 } from './patches/LibraryContextMenu';
 import { LoadingScreen } from './components/LoadingScreen';
 import { LibraryPage } from './components/LibraryPage/LibraryPage';
@@ -27,19 +28,15 @@ function attempt<T>(label: string, fn: () => T): T | undefined {
     }
 }
 
-export default definePlugin((serverAPI: ServerAPI) => {
+export default definePlugin(() => {
     const libraryContextMenuPatch = attempt('context menu patch', () =>
-        contextMenuPatch(LibraryContextMenu)
+        contextMenuPatch(findLibraryContextMenu())
     );
-    const libraryAppPagePatch = attempt('app page patch', () =>
-        patchAppPage(serverAPI)
-    );
+    const libraryAppPagePatch = attempt('app page patch', () => patchAppPage());
 
     attempt('route registration', () => {
-        serverAPI.routerHook.addRoute(LOADING_ROUTE, LoadingScreen);
-        serverAPI.routerHook.addRoute(LIBRARY_ROUTE, () => (
-            <LibraryPage serverApi={serverAPI} />
-        ));
+        routerHook.addRoute(LOADING_ROUTE, LoadingScreen);
+        routerHook.addRoute(LIBRARY_ROUTE, () => <LibraryPage />);
     });
 
     /*
@@ -50,13 +47,22 @@ export default definePlugin((serverAPI: ServerAPI) => {
       and its closure outlives the panel.
     */
     const stopLibraryWatcher =
-        attempt('library watcher', () => startLibraryWatcher(serverAPI)) ??
+        attempt('library watcher', () => startLibraryWatcher(fetchNoCors)) ??
         (() => undefined);
 
     return {
-        title: <div className={staticClasses.Title}>HLTB for Deck Sorting</div>,
+        /*
+          `name` is the identity the loader stores; `titleView` is what it
+          renders. The old `title` key is not part of Decky's Plugin interface
+          any more, so a plugin that only sets it appears in the Quick Access
+          panel with no heading.
+        */
+        name: 'HLTB for Deck Sorting',
+        titleView: (
+            <div className={staticClasses.Title}>HLTB for Deck Sorting</div>
+        ),
         icon: <FaGamepad />,
-        content: <QuickAccessView serverApi={serverAPI} />,
+        content: <QuickAccessView />,
         onDismount() {
             attempt('watcher teardown', stopLibraryWatcher);
             attempt('context menu unpatch', () =>
@@ -64,13 +70,13 @@ export default definePlugin((serverAPI: ServerAPI) => {
             );
             attempt('route teardown', () => {
                 if (libraryAppPagePatch) {
-                    serverAPI.routerHook.removePatch(
+                    routerHook.removePatch(
                         '/library/app/:appid',
                         libraryAppPagePatch
                     );
                 }
-                serverAPI.routerHook.removeRoute(LOADING_ROUTE);
-                serverAPI.routerHook.removeRoute(LIBRARY_ROUTE);
+                routerHook.removeRoute(LOADING_ROUTE);
+                routerHook.removeRoute(LIBRARY_ROUTE);
             });
         },
     };

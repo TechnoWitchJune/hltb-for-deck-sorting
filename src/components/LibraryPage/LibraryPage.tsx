@@ -5,10 +5,9 @@ import {
     Focusable,
     PanelSection,
     PanelSectionRow,
-    ServerAPI,
     SliderField,
     TextField,
-} from 'decky-frontend-lib';
+} from '@decky/ui';
 import { useState } from 'react';
 import useLocalization from '../../hooks/useLocalization';
 import {
@@ -23,8 +22,6 @@ import { useLibraryRows } from './useLibraryRows';
 import { LibraryRowItem } from './LibraryRowItem';
 import { FixMatchDialog } from './FixMatchDialog';
 
-type LibraryPageProps = { serverApi: ServerAPI };
-
 /** Hours shown on the range sliders. Above the top stop the range is unbounded. */
 const MAX_RANGE_HOURS = 120;
 
@@ -38,7 +35,7 @@ const MAX_RANGE_HOURS = 120;
  */
 const PAGE_SIZE = 50;
 
-export const LibraryPage = ({ serverApi }: LibraryPageProps) => {
+export const LibraryPage = () => {
     const lang = useLocalization();
     const {
         rows,
@@ -95,7 +92,6 @@ export const LibraryPage = ({ serverApi }: LibraryPageProps) => {
         <div style={{ margin: '0 1.5em', paddingBottom: '2em' }}>
             {fixing && (
                 <FixMatchDialog
-                    serverApi={serverApi}
                     row={fixing}
                     onClose={() => setFixing(null)}
                     onSaved={() => {

@@ -105,3 +105,4 @@ dist
 
 # Test bundles built by test/*.config.mjs
 test/build/
+HANDOVER.md

@@ -1,9 +1,16 @@
 {
     "compilerOptions": {
         "outDir": "./dist/",
+        "declaration": false,
         "noImplicitAny": true,
         "module": "ESNext",
         "target": "ES2020",
+        /*
+          Emits imports of react/jsx-runtime, which @decky/rollup maps to the
+          loader's SP_JSX global. Do not switch this to the classic transform:
+          that was tried to work around a bundled jsx-runtime throwing, and the
+          real cause was the bundling, not the transform.
+        */
         "jsx": "react-jsx",
         "noUnusedLocals": true,
         "noUnusedParameters": true,
@@ -13,7 +20,14 @@
         "strict": true,
         "allowSyntheticDefaultImports": true,
         "moduleResolution": "node",
-        "resolveJsonModule": true
+        "resolveJsonModule": true,
+        /*
+          @decky/ui and @decky/api describe Steam's own internals, and their
+          typings reach into react-router and React internals that this project
+          neither controls nor compiles. Their diagnostics are noise here and
+          used to bury real errors in src/.
+        */
+        "skipLibCheck": true
     },
     "include": [
         "src"

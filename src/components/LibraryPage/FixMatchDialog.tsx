@@ -4,10 +4,10 @@ import {
     ModalRoot,
     PanelSection,
     PanelSectionRow,
-    ServerAPI,
     Spinner,
     TextField,
-} from 'decky-frontend-lib';
+} from '@decky/ui';
+import { fetchNoCors } from '@decky/api';
 import { useEffect, useState } from 'react';
 import useLocalization from '../../hooks/useLocalization';
 import { LibraryRow } from '../../services/librarySort';
@@ -18,7 +18,6 @@ import { refreshOne } from '../../services/backfill';
 import { hoursToSeconds, parseGameId } from '../../services/corrections';
 
 type FixMatchDialogProps = {
-    serverApi: ServerAPI;
     row: LibraryRow;
     onClose: () => void;
     onSaved: () => void;
@@ -36,7 +35,6 @@ type FixMatchDialogProps = {
  * recreated under a new appid keeps its correction.
  */
 export const FixMatchDialog = ({
-    serverApi,
     row,
     onClose,
     onSaved,
@@ -58,7 +56,7 @@ export const FixMatchDialog = ({
         const search = async () => {
             try {
                 const result = await lookupGame(
-                    serverApi,
+                    fetchNoCors,
                     row.app.title,
                     row.app.appId
                 );
@@ -71,7 +69,7 @@ export const FixMatchDialog = ({
         return () => {
             cancelled = true;
         };
-    }, [serverApi, row.app.appId, row.app.title]);
+    }, [row.app.appId, row.app.title]);
 
     const keys = overrideKeys(row.app.appId, row.app.title);
 
@@ -82,7 +80,7 @@ export const FixMatchDialog = ({
             await setOverride(keys, override);
             // Re-resolve immediately so the row reflects the choice without
             // waiting for the staleness clock.
-            await refreshOne(serverApi, row.app);
+            await refreshOne(fetchNoCors, row.app);
             onSaved();
         } catch {
             setError(lang('saveFailed'));

@@ -6,8 +6,8 @@ import {
     PanelSectionRow,
     ProgressBarWithInfo,
     Router,
-    ServerAPI,
-} from 'decky-frontend-lib';
+} from '@decky/ui';
+import { fetchNoCors } from '@decky/api';
 import { useEffect, useState } from 'react';
 import useLocalization from '../../hooks/useLocalization';
 import {
@@ -19,8 +19,6 @@ import {
 import { LIBRARY_ROUTE } from '../../routes';
 import { autoFetchKey, getAutoFetch, updateCache } from '../../hooks/Cache';
 
-type BackfillSectionProps = { serverApi: ServerAPI };
-
 /**
  * Entry point for the library page and the bulk fetch.
  *
@@ -30,7 +28,7 @@ type BackfillSectionProps = { serverApi: ServerAPI };
  * do on install. Newly added games are handled automatically because that is a
  * handful of requests, not hundreds.
  */
-export const BackfillSection = ({ serverApi }: BackfillSectionProps) => {
+export const BackfillSection = () => {
     const lang = useLocalization();
     const [progress, setProgress] = useState<BackfillProgress | null>(null);
 
@@ -104,7 +102,7 @@ export const BackfillSection = ({ serverApi }: BackfillSectionProps) => {
                     layout="below"
                     description={lang('fetchAllDataDesc')}
                     onClick={() =>
-                        running ? cancel() : void runFullBackfill(serverApi)
+                        running ? cancel() : void runFullBackfill(fetchNoCors)
                     }
                 >
                     {running ? lang('fetchCancel') : lang('fetchAllData')}

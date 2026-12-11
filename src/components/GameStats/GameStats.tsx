@@ -1,4 +1,4 @@
-import { DialogButtonPrimary, Navigation, ServerAPI } from 'decky-frontend-lib';
+import { DialogButtonPrimary, Navigation } from '@decky/ui';
 import useHltb from '../../hooks/useHltb';
 import { usePreference, useStyle } from '../../hooks/useStyle';
 import style from './style';
@@ -8,13 +8,12 @@ import useLocalization from '../../hooks/useLocalization';
 import { appearanceVars, useAppearance } from '../../hooks/useAppearance';
 
 type GameStatsProps = {
-    serverApi: ServerAPI;
     game: string;
     appId: number;
     id: string;
 };
 
-export const GameStats = ({ serverApi, game, appId, id }: GameStatsProps) => {
+export const GameStats = ({ game, appId, id }: GameStatsProps) => {
     const [gameLaunching, setGameLaunching] = useState<boolean>(false);
     const lang = useLocalization();
     const handleGameActionStart = (
@@ -37,8 +36,15 @@ export const GameStats = ({ serverApi, game, appId, id }: GameStatsProps) => {
     const onGameActionStart = SteamClient.Apps.RegisterForGameActionStart(
         handleGameActionStart
     );
-    const onGameActionEnd = SteamClient.Apps.RegisterForGameActionEnd(
-        handleGameActionStart
+    /*
+      The end event carries only the action id -- no appid and no action name --
+      so it can never match the LaunchApp branch above. This used to be the same
+      three-argument handler called with two undefineds, which always fell
+      through to clearing the flag; saying that directly is equivalent and lets
+      the callback match the signature Steam actually calls it with.
+    */
+    const onGameActionEnd = SteamClient.Apps.RegisterForGameActionEnd(() =>
+        setGameLaunching(false)
     );
     useEffect(() => {
         return function cleanup() {
@@ -53,7 +59,7 @@ export const GameStats = ({ serverApi, game, appId, id }: GameStatsProps) => {
         allStylesStat,
         gameId,
         showStats,
-    } = useHltb(appId, game, serverApi);
+    } = useHltb(appId, game);
     const { showMain, showMainPlus, showComplete, showAllStyles } =
         useStatPreferences();
     const hltbStyle = useStyle();

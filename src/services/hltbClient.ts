@@ -1,10 +1,25 @@
-import type { ServerAPI, ServerResponse } from 'decky-frontend-lib';
 import {
     MatchOutcome,
     MatchSource,
     pickBestMatch,
     queryVariants,
 } from './matcher';
+
+/**
+ * The only capability this layer needs from the host: a fetch that is not
+ * subject to the Steam client's CORS policy.
+ *
+ * Deliberately a narrow function type that the caller supplies, rather than an
+ * import of `fetchNoCors` from `@decky/api`. That module connects to the loader
+ * at import time and throws without a plugin manifest, so importing it here
+ * would make this file -- and statsResolver and backfill above it -- impossible
+ * to bundle for the node tests. Keeping the dependency as an argument is also
+ * what lets the tests drive the matcher with canned responses.
+ */
+export type NoCorsFetch = (
+    input: string,
+    init?: RequestInit
+) => Promise<Response>;
 
 /** One row of HLTB's search response. */
 export type GameStatsData = {
@@ -56,8 +71,6 @@ export type SearchResults = {
     pageTotal: number;
     title: string;
 };
-
-type HLTBResult = { body: string; status: number };
 
 const SEARCH_URL = 'https://howlongtobeat.com/api/search';
 
@@ -127,11 +140,11 @@ function searchBody(terms: string[]) {
 
 /** One search request. Returns [] for any non-200 or unparseable response. */
 async function search(
-    serverApi: ServerAPI,
+    fetchNoCors: NoCorsFetch,
     terms: string[]
 ): Promise<GameStatsData[]> {
-    const res: ServerResponse<HLTBResult> =
-        await serverApi.fetchNoCors<HLTBResult>(SEARCH_URL, {
+    try {
+        const res = await fetchNoCors(SEARCH_URL, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -141,15 +154,20 @@ async function search(
                 'User-Agent':
                     'Chrome: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.113 Safari/537.36',
             },
-            //@ts-ignore the decky types omit `json`
-            json: searchBody(terms),
+            /*
+              The old decky ServerAPI took a `json` option and handed back a
+              wrapper of { status, body }. @decky/api's fetchNoCors proxies the
+              request through the loader and resolves to a real Response, so the
+              body is encoded here and read back through res.json().
+            */
+            body: JSON.stringify(searchBody(terms)),
         });
-    const result = res.result as HLTBResult | undefined;
-    if (!result || result.status !== 200) return [];
-    try {
-        const parsed: SearchResults = JSON.parse(result.body);
+        if (!res.ok) return [];
+        const parsed = (await res.json()) as SearchResults;
         return Array.isArray(parsed?.data) ? parsed.data : [];
     } catch {
+        // Network failure, a non-JSON body, or an HTML error page. All of them
+        // mean "no candidates", and none of them should reach the caller.
         return [];
     }
 }
@@ -174,7 +192,7 @@ export type LookupResult = {
  * is worth re-trying when the matcher improves or the user corrects it.
  */
 export async function lookupGame(
-    serverApi: ServerAPI,
+    fetchNoCors: NoCorsFetch,
     rawTitle: string,
     appId: number
 ): Promise<LookupResult> {
@@ -184,7 +202,7 @@ export async function lookupGame(
     for (const variant of variants) {
         const terms = variant.split(' ').filter(Boolean);
         if (!terms.length) continue;
-        const candidates = await enqueue(() => search(serverApi, terms));
+        const candidates = await enqueue(() => search(fetchNoCors, terms));
         if (!candidates.length) continue;
 
         const match = pickBestMatch(rawTitle, appId, candidates);
@@ -208,11 +226,13 @@ export async function lookupGame(
 
 /** Fetch one specific HLTB game by id, for a manual correction. */
 export async function lookupById(
-    serverApi: ServerAPI,
+    fetchNoCors: NoCorsFetch,
     gameId: number
 ): Promise<GameStatsData | null> {
     // HLTB has no id endpoint on the search API, so the id is searched for and
     // matched exactly. Searching the bare number reliably surfaces it.
-    const candidates = await enqueue(() => search(serverApi, [String(gameId)]));
+    const candidates = await enqueue(() =>
+        search(fetchNoCors, [String(gameId)])
+    );
     return candidates.find((c) => c.game_id === gameId) ?? null;
 }

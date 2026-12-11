@@ -1,4 +1,4 @@
-import { Focusable, Navigation, Router } from 'decky-frontend-lib';
+import { Focusable, Navigation, Router } from '@decky/ui';
 import { LibraryRow, SortKey } from '../../services/librarySort';
 import useLocalization from '../../hooks/useLocalization';
 

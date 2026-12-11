@@ -2,6 +2,7 @@
     "name": "HLTB for Deck Sorting",
     "author": "hulkrelax, fork by TechnoWitchJune",
     "flags": [],
+    "api_version": 1,
     "publish": {
         "tags": [
             "how long to beat",

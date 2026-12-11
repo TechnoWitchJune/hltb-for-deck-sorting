@@ -1,4 +1,4 @@
-import { TextField } from 'decky-frontend-lib';
+import { TextField } from '@decky/ui';
 import { useEffect, useState } from 'react';
 import { normalizeHex } from '../../services/appearance';
 

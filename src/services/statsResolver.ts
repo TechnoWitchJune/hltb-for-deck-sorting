@@ -1,11 +1,15 @@
-import type { ServerAPI } from 'decky-frontend-lib';
 import {
     HLTBOverride,
     HLTBStats,
     STATS_SCHEMA,
     secondsToDisplay,
 } from '../hooks/GameInfoData';
-import { GameStatsData, lookupById, lookupGame } from './hltbClient';
+import {
+    GameStatsData,
+    lookupById,
+    lookupGame,
+    NoCorsFetch,
+} from './hltbClient';
 import { normalizeTitle } from './matcher';
 
 /**
@@ -111,7 +115,7 @@ function statsFromGame(
 }
 
 export type ResolveArgs = {
-    serverApi: ServerAPI;
+    fetchNoCors: NoCorsFetch;
     appId: number;
     rawTitle: string;
     overrides: Record<string, HLTBOverride>;
@@ -129,7 +133,7 @@ export type ResolveArgs = {
  * the periodic refresh.
  */
 export async function resolveStats({
-    serverApi,
+    fetchNoCors,
     appId,
     rawTitle,
     overrides,
@@ -174,7 +178,7 @@ export async function resolveStats({
     }
 
     if (override?.gameId) {
-        const game = await lookupById(serverApi, override.gameId);
+        const game = await lookupById(fetchNoCors, override.gameId);
         if (game) {
             return statsFromGame(game, {
                 ...carried,
@@ -187,7 +191,7 @@ export async function resolveStats({
         // than returning nothing, so a mistyped id is not a dead end.
     }
 
-    const result = await lookupGame(serverApi, rawTitle, appId);
+    const result = await lookupGame(fetchNoCors, rawTitle, appId);
     if (result.outcome === 'matched' && result.game) {
         return statsFromGame(result.game, {
             ...carried,

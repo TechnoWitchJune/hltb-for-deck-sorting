@@ -2,14 +2,20 @@
     "name": "hltb-for-deck-sorting",
     "version": "1.4.1",
     "description": "A plugin to show you game lengths according to How Long To Beat",
+    "//type": "Load-bearing, and not merely a Node setting. Decky reads this field out of the installed package.json and only uses the modern ES-module loader when it is 'module'; anything else falls back to evaluating the bundle as a legacy IIFE, which does not publish the SP_JSX and DFL globals this build relies on. Removing this line does not degrade the plugin, it stops it loading.",
+    "type": "module",
     "scripts": {
-        "build": "rollup -c",
+        "build": "rollup -c rollup.config.mjs",
+        "watch": "rollup -c rollup.config.mjs -w",
+        "typecheck": "tsc --noEmit",
         "prepare": "husky install",
         "test:matcher": "rollup -c test/matcher.config.mjs && node test/matcher.cjs",
         "test:resolver": "rollup -c test/resolver.config.mjs && node test/resolver.cjs",
         "test:unit": "npm run test:matcher && npm run test:resolver && npm run test:librarysort && npm run test:corrections",
         "test:librarysort": "rollup -c test/librarysort.config.mjs && node test/librarysort.cjs",
-        "test:corrections": "rollup -c test/corrections.config.mjs && node test/corrections.cjs"
+        "test:corrections": "rollup -c test/corrections.config.mjs && node test/corrections.cjs",
+        "test:load": "npm run build && node test/loadharness.cjs",
+        "test": "npm run typecheck && npm run test:unit && npm run test:load"
     },
     "author": "hulkrelax",
     "license": "MIT",
@@ -17,30 +23,37 @@
     "devDependencies": {
         "@commitlint/cli": "^17.8.1",
         "@commitlint/config-conventional": "^17.8.1",
-        "@rollup/plugin-commonjs": "^22.0.2",
-        "@rollup/plugin-json": "^4.1.0",
-        "@rollup/plugin-node-resolve": "^13.3.0",
-        "@rollup/plugin-replace": "^4.0.0",
-        "@rollup/plugin-typescript": "^8.5.0",
+        "@decky/rollup": "^1.0.2",
+        "@decky/ui": "^4.11.0",
+        "@rollup/plugin-commonjs": "^26.0.1",
+        "@rollup/plugin-node-resolve": "^15.2.3",
+        "@rollup/plugin-typescript": "^11.1.6",
         "@types/fast-levenshtein": "^0.0.2",
-        "@types/react": "^17.0.70",
-        "@types/react-dom": "^18.2.15",
+        "@types/react": "19.1.1",
+        "@types/react-dom": "19.1.1",
         "husky": "^8.0.3",
         "lint-staged": "^13.3.0",
         "prettier": "2.7.1",
-        "rollup": "^2.79.1",
-        "rollup-plugin-import-assets": "^1.1.1",
-        "tslib": "^2.6.2",
-        "typescript": "^4.9.5"
+        "react": "18.3.1",
+        "react-dom": "18.3.1",
+        "rollup": "^4.18.0",
+        "tslib": "^2.7.0",
+        "typescript": "^5.5.3"
     },
     "dependencies": {
         "@decky/api": "1.1.3",
-        "@decky/ui": "4.11.0",
-        "decky-frontend-lib": "^3.23.1",
         "fast-levenshtein": "^3.0.0",
         "localforage": "^1.10.0",
-        "react": "^18.2.0",
         "react-icons": "^4.12.0"
+    },
+    "pnpm": {
+        "peerDependencyRules": {
+            "//": "react and react-dom are supplied by the Steam client at runtime (SP_REACT / SP_REACTDOM) and are deliberately not installed. @types/react provides the types; @decky/rollup maps the imports to globals.",
+            "ignoreMissing": [
+                "react",
+                "react-dom"
+            ]
+        }
     },
     "lint-staged": {
         "*.{ts,tsx}": "prettier --write"

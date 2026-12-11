@@ -21,12 +21,19 @@ export type HLTBAppearance = {
     textColor: string;
     /** '' inherits; otherwise the uppercase labels get their own colour. */
     labelColor: string;
-    cornerRadius: number;
-    /** Space between rows in the vertical layout, in px. */
-    rowGap: number;
+    /**
+     * Inset of the whole panel from the screen edges it touches, in px.
+     *
+     * Applies outside the background. 0 leaves the fill flush against the edge,
+     * which is the intended look; raising it floats the panel inward and shows
+     * the artwork behind on all three sides at once.
+     */
+    margin: number;
+    /** Space between the panel's background edge and the stats inside it, in px. */
+    padding: number;
 };
 
-/** Matches the values the original stylesheet hardcoded, so nothing moves. */
+/** Matches the values the stylesheet falls back to, so nothing moves. */
 export const DEFAULT_APPEARANCE: HLTBAppearance = {
     fontSize: 16,
     labelFontSize: 10,
@@ -35,8 +42,8 @@ export const DEFAULT_APPEARANCE: HLTBAppearance = {
     backgroundOpacity: 50,
     textColor: '',
     labelColor: '',
-    cornerRadius: 0,
-    rowGap: 2,
+    margin: 0,
+    padding: 14,
 };
 
 /** Fonts known to exist in the Steam client UI. */
@@ -102,8 +109,8 @@ export function appearanceVars(
             appearance.backgroundColor,
             appearance.backgroundOpacity
         ),
-        '--hltb-corner-radius': `${appearance.cornerRadius}px`,
-        '--hltb-row-gap': `${appearance.rowGap}px`,
+        '--hltb-margin': `${appearance.margin}px`,
+        '--hltb-padding': `${appearance.padding}px`,
         // 'inherit' keeps the Steam UI's own value when nothing is chosen.
         '--hltb-font-family': appearance.fontFamily || 'inherit',
         '--hltb-text-color': appearance.textColor || 'inherit',

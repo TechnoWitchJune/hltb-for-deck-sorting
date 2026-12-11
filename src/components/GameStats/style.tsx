@@ -45,7 +45,6 @@ export default (
     width: fit-content;
     height: fit-content;
     border: none;
-    border-radius: var(--hltb-corner-radius, 0px);
 }
 
 .hltb-info-clean-left {
@@ -54,26 +53,46 @@ export default (
 }
 
 /*
-  Vertical layout: one stat per row, pinned to the right-hand side.
+  Vertical layout: a full-height bar flush against the right screen edge, with
+  the stats stacked and centred in it.
 
-  Positioned like .hltb-info-clean but taller, since a four-row column needs
-  more vertical room than the stacked-pair layout it replaces.
+  Fixed rather than absolute, which is the one real decision here. This element
+  is spliced into the middle of Steam's hero view, so the nearest positioned
+  ancestor is the plugin's own wrapper sitting at whatever height the splice
+  landed at -- there is no ancestor box that corresponds to the hero. The old
+  layout worked around that with a top of -55vh, a guess that cannot span a
+  full height because it does not know where it starts. Fixing to the viewport
+  is what makes "flush to the edge, full height" mean the same thing on any
+  client resolution, and display:none on the wrapper still hides it, because
+  that removes the whole subtree regardless of positioning.
+
+  top/bottom/right together set the height, so no explicit height is needed and
+  the margin inset applies to all three edges it touches at once.
 */
 .hltb-info-vertical {
     background: var(--hltb-background, rgba(14, 20, 27, 0.5));
-    position: absolute;
-    top: -55vh;
-    right: 2.8vw;
+    position: fixed;
+    top: var(--hltb-margin, 0px);
+    bottom: var(--hltb-margin, 0px);
+    right: var(--hltb-margin, 0px);
     width: fit-content;
-    height: fit-content;
     border: none;
-    border-radius: var(--hltb-corner-radius, 0px);
-    padding: 8px 14px;
+    box-sizing: border-box;
+    padding: var(--hltb-padding, 14px);
+    /* Centres the stats in the full height rather than stacking from the top. */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    /*
+      Above the hero artwork, but deliberately only just: a large value would
+      also put it over Steam's own modals and the Quick Access panel.
+    */
+    z-index: 1;
 }
 
 .hltb-info-vertical-left {
     right: auto;
-    left: 2.8vw;
+    left: var(--hltb-margin, 0px);
 }
 
 .hltb-info ul {
@@ -89,11 +108,16 @@ export default (
     flex-direction: column;
 }
 
+/*
+  The row gap is fixed rather than configurable. The panel's own spacing is the
+  padding setting; a second spacing slider for the gap between four rows was
+  more knobs than the result justified.
+*/
 .hltb-info-vertical ul {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: var(--hltb-row-gap, 2px);
+    gap: 4px;
     padding: 0;
     margin: 0;
     list-style: none;

@@ -1,4 +1,4 @@
-import { ServerAPI } from 'decky-frontend-lib';
+import { fetchNoCors } from '@decky/api';
 import { useState, useEffect } from 'react';
 import { HLTBStats } from './GameInfoData';
 import { getOverrides, getStats, updateCache } from './Cache';
@@ -20,7 +20,7 @@ export const EMPTY_STATS: HLTBStats = {
  * The fetching, matching and caching all live in services/statsResolver so the
  * same path serves the library backfill. This hook is only the React wrapper.
  */
-const useHltb = (appId: number, game: string, serverApi: ServerAPI) => {
+const useHltb = (appId: number, game: string) => {
     const [stats, setStats] = useState<HLTBStats>(EMPTY_STATS);
 
     useEffect(() => {
@@ -38,7 +38,7 @@ const useHltb = (appId: number, game: string, serverApi: ServerAPI) => {
 
             const overrides = await getOverrides();
             const resolved = await resolveStats({
-                serverApi,
+                fetchNoCors,
                 appId,
                 rawTitle: game,
                 overrides,
@@ -58,7 +58,7 @@ const useHltb = (appId: number, game: string, serverApi: ServerAPI) => {
             // the resolved stats would be written into an unmounted component.
             cancelled = true;
         };
-    }, [appId, game, serverApi]);
+    }, [appId, game]);
 
     return {
         ...stats,

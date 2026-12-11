@@ -46,7 +46,7 @@ Set-Location $Root
 # duplicate that would fight over the same plugin name.
 $PluginFolder = "hltb-for-deck-sorting"
 
-foreach ($required in @("plugin.json", "package.json", "rollup.config.js")) {
+foreach ($required in @("plugin.json", "package.json", "rollup.config.mjs")) {
     if (-not (Test-Path (Join-Path $Root $required))) {
         throw "Not a HLTB for Deck checkout: missing $required"
     }
@@ -72,9 +72,15 @@ New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 if ($SkipBuild) {
     Write-Host "Skipping build at your request; packaging the existing dist/."
 } else {
-    # pnpm is what the lockfile and CI use. npm is accepted as a fallback, but
-    # it needs --legacy-peer-deps: the project pins @types/react 17 alongside
-    # @types/react-dom 18, which pnpm tolerates and npm refuses.
+    # pnpm is what the lockfile and CI use, and it is strongly preferred: react
+    # and react-dom are deliberately not installed (the Steam client supplies
+    # them at runtime) and only pnpm honours the peerDependencyRules in
+    # package.json that allow that. npm is kept as a fallback with
+    # --legacy-peer-deps, which ignores the same peers for a different reason.
+    #
+    # Installing with plain npm is what previously pulled a decky-frontend-lib
+    # newer than the lockfile's and produced a plugin that killed Steam on
+    # install, so the lockfile is not an optional detail here.
     $pnpm = Get-Command pnpm -ErrorAction SilentlyContinue
     $npm = Get-Command npm -ErrorAction SilentlyContinue
 
@@ -129,8 +135,18 @@ $PluginRoot = Join-Path $Stage $PluginFolder
 New-Item -ItemType Directory -Path (Join-Path $PluginRoot "dist") -Force | Out-Null
 
 Copy-Item (Join-Path $Root "plugin.json") $PluginRoot -Force
+# package.json is not just metadata in the installed plugin: Decky reads its
+# "type" field to decide whether to load the bundle as an ES module or as a
+# legacy IIFE, and this bundle only works on the former. Shipping it is required.
 Copy-Item (Join-Path $Root "package.json") $PluginRoot -Force
 Copy-Item $Bundle (Join-Path $PluginRoot "dist") -Force
+
+# Carried so a stack trace from the device names real files and lines. Decky
+# serves it from the plugin directory alongside the bundle.
+$SourceMap = "$Bundle.map"
+if (Test-Path $SourceMap) {
+    Copy-Item $SourceMap (Join-Path $PluginRoot "dist") -Force
+}
 
 # Carried when present so the installed plugin states its own licence.
 foreach ($optional in @("LICENSE", "Readme.md", "README.md")) {
