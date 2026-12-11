@@ -275,6 +275,40 @@ export const QuickAccessView = () => {
                         />
                     </PanelSectionRow>
                 )}
+                {isVertical && (
+                    <PanelSectionRow>
+                        <SliderField
+                            label={lang('barHeight')}
+                            description={`${
+                                appearance.barHeightPercent
+                            }% ${lang('barHeightDesc')}`}
+                            value={appearance.barHeightPercent}
+                            min={20}
+                            max={100}
+                            step={5}
+                            showValue={false}
+                            onChange={(barHeightPercent: number) =>
+                                setAppearance({ barHeightPercent })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
+                {isVertical && (
+                    <PanelSectionRow>
+                        <SliderField
+                            label={lang('rowGap')}
+                            description={`${appearance.rowGap}px`}
+                            value={appearance.rowGap}
+                            min={0}
+                            max={40}
+                            step={2}
+                            showValue={false}
+                            onChange={(rowGap: number) =>
+                                setAppearance({ rowGap })
+                            }
+                        />
+                    </PanelSectionRow>
+                )}
                 <PanelSectionRow>
                     <ButtonItem layout="below" onClick={resetAppearance}>
                         {lang('resetAppearance')}

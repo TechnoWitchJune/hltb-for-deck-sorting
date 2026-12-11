@@ -53,33 +53,40 @@ export default (
 }
 
 /*
-  Vertical layout: a full-height bar flush against the right screen edge, with
-  the stats stacked and centred in it.
+  Vertical layout: a bar up the right edge of the game art, with the stats
+  stacked and centred in it.
 
-  Fixed rather than absolute, which is the one real decision here. This element
-  is spliced into the middle of Steam's hero view, so the nearest positioned
-  ancestor is the plugin's own wrapper sitting at whatever height the splice
-  landed at -- there is no ancestor box that corresponds to the hero. The old
-  layout worked around that with a top of -55vh, a guess that cannot span a
-  full height because it does not know where it starts. Fixing to the viewport
-  is what makes "flush to the edge, full height" mean the same thing on any
-  client resolution, and display:none on the wrapper still hides it, because
-  that removes the whole subtree regardless of positioning.
+  Absolute, anchored upwards from this plugin's own wrapper. Fixed positioning
+  was tried first, on the reasoning that top/bottom/right would then span the
+  viewport and need no magic numbers. On a device it did neither: the bar
+  covered the Play/Options bar along the bottom, and the stats sat near the
+  bottom of the screen instead of centred. Both follow from the same cause --
+  Steam's app page has a transformed ancestor, so a fixed element resolves
+  against that box rather than the viewport, and that box is both taller than
+  the screen and offset from it. "Centre" was being honoured, just of the wrong
+  box.
 
-  top/bottom/right together set the height, so no explicit height is needed and
-  the margin inset applies to all three edges it touches at once.
+  So the height is declared rather than derived. The wrapper is spliced in at
+  the bottom of the artwork, which is the one measurement of this page that was
+  established against a real client, so the bar is hung upwards from there:
+  that keeps the bottom edge at the foot of the art and puts the Play bar
+  underneath permanently out of reach, whatever the height is set to.
 */
 .hltb-info-vertical {
     background: var(--hltb-background, rgba(14, 20, 27, 0.5));
-    position: fixed;
-    top: var(--hltb-margin, 0px);
-    bottom: var(--hltb-margin, 0px);
+    position: absolute;
+    /*
+      Hung upwards from the splice point, so the bottom edge stays put and the
+      margin insets both ends of the span symmetrically.
+    */
+    top: calc(-1 * var(--hltb-bar-height, 55vh) + var(--hltb-margin, 0px));
+    height: calc(var(--hltb-bar-height, 55vh) - 2 * var(--hltb-margin, 0px));
     right: var(--hltb-margin, 0px);
     width: fit-content;
     border: none;
     box-sizing: border-box;
     padding: var(--hltb-padding, 14px);
-    /* Centres the stats in the full height rather than stacking from the top. */
+    /* Centres the stats in the bar rather than stacking them from the top. */
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -109,15 +116,17 @@ export default (
 }
 
 /*
-  The row gap is fixed rather than configurable. The panel's own spacing is the
-  padding setting; a second spacing slider for the gap between four rows was
-  more knobs than the result justified.
+  flex is reset as well as the gap. .hltb-info ul sets a shrinkable flex for
+  the horizontal default layout, and leaving it in place here lets the list
+  shrink below its content height inside the bar, which pushes the rows out of
+  the centre they are supposed to sit in.
 */
 .hltb-info-vertical ul {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
+    flex: 0 0 auto;
+    gap: var(--hltb-row-gap, 2px);
     padding: 0;
     margin: 0;
     list-style: none;

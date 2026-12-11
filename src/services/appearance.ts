@@ -31,6 +31,19 @@ export type HLTBAppearance = {
     margin: number;
     /** Space between the panel's background edge and the stats inside it, in px. */
     padding: number;
+    /** Space between stat rows, in px. */
+    rowGap: number;
+    /**
+     * Height of the vertical bar, as a percentage of screen height.
+     *
+     * The bar is anchored upwards from the point this plugin is spliced into
+     * Steam's app page, which sits at the bottom of the game artwork -- so this
+     * is how far up the art it reaches, and the Play/Options bar underneath is
+     * never covered regardless of the value. Configurable rather than fixed
+     * because the art occupies a different share of the screen on different
+     * client resolutions, and getting it wrong is only visible on a device.
+     */
+    barHeightPercent: number;
 };
 
 /** Matches the values the stylesheet falls back to, so nothing moves. */
@@ -44,6 +57,13 @@ export const DEFAULT_APPEARANCE: HLTBAppearance = {
     labelColor: '',
     margin: 0,
     padding: 14,
+    rowGap: 2,
+    /*
+      55 matches the offset upstream's floating layouts use to sit on the art,
+      which is the one measurement of Steam's app page this project has that was
+      arrived at against a real client rather than guessed.
+    */
+    barHeightPercent: 55,
 };
 
 /** Fonts known to exist in the Steam client UI. */
@@ -111,6 +131,8 @@ export function appearanceVars(
         ),
         '--hltb-margin': `${appearance.margin}px`,
         '--hltb-padding': `${appearance.padding}px`,
+        '--hltb-row-gap': `${appearance.rowGap}px`,
+        '--hltb-bar-height': `${appearance.barHeightPercent}vh`,
         // 'inherit' keeps the Steam UI's own value when nothing is chosen.
         '--hltb-font-family': appearance.fontFamily || 'inherit',
         '--hltb-text-color': appearance.textColor || 'inherit',

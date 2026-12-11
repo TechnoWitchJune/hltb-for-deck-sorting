@@ -5,7 +5,7 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase1-decky-api-port.zip` | The whole plugin on `@decky/api` + `@decky/ui`, loading as an ES module. **Install this one.** |
+| `phase2-vertical-bar-fixes.zip` | The port, plus the vertical bar bounded to the game art with configurable row spacing and bar height. **Install this one.** |
 
 Decky → Settings → Developer → Install plugin from ZIP. It replaces any
 existing install, because the folder name is the same.
