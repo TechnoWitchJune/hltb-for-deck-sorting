@@ -2,7 +2,6 @@ import { DialogButtonPrimary, Navigation } from '@decky/ui';
 import useHltb from '../../hooks/useHltb';
 import { usePreference, useStyle } from '../../hooks/useStyle';
 import style from './style';
-import { useEffect, useState } from 'react';
 import { useStatPreferences } from '../../hooks/useStatPreferences';
 import useLocalization from '../../hooks/useLocalization';
 import { appearanceVars, useAppearance } from '../../hooks/useAppearance';
@@ -15,51 +14,30 @@ type GameStatsProps = {
 };
 
 export const GameStats = ({ game, appId, id }: GameStatsProps) => {
-    const [gameLaunching, setGameLaunching] = useState<boolean>(false);
     const lang = useLocalization();
 
     /*
-      Registered in an effect, which is the whole of the launch-flicker fix.
+      Nothing here reacts to a game launching, deliberately.
 
-      These two calls used to sit in the render body, with a cleanup effect that
-      captured only the first render's handles. So every re-render registered
-      another pair of listeners and orphaned the previous pair, and nothing ever
-      unregistered them. This component re-renders readily -- four settings
-      hooks resolve from storage after mount, and since settings became live it
-      re-renders on any settings write as well -- so by the time Play is pressed
-      there are many listeners, not one.
+      This used to hide itself while the game being launched started up, by
+      flipping the wrapper to display:none. That is what made the screen blink
+      when Play was pressed: this element is spliced into Steam's hero view and
+      its layouts use absolute positioning and transforms, so it owns a
+      compositing layer -- and toggling display on the ancestor of one destroys
+      and recreates the layer, forcing a layout and paint of the whole page.
 
-      Pressing Play then fired all of them. Each closed over the gameLaunching
-      value from its own render, and the old handler's condition included
-      `!gameLaunching`, so listeners disagreed: some set it true and some set it
-      false, in a burst. The wrapper's display flipped between none and block
-      several times, and because this element is spliced into Steam's hero view
-      with absolutely positioned, transformed children, each flip forced a
-      layout and paint of the whole page. That is the flicker.
+      Fixing the listener leak behind it reduced that from a burst of flips to a
+      single one, and a single one was still visible. There is no cheaper way to
+      do it either: visibility or opacity avoid the reflow but still discard the
+      layer, and the real problem is changing anything about a composited
+      element at the exact moment Steam is animating the launch.
 
-      The handler is also stateless now. Assigning the condition directly rather
-      than toggling makes it idempotent -- React drops a state update that does
-      not change the value -- so even a duplicate event cannot produce a second
-      render. The end event carries only an action id, no appid, so it can only
-      ever clear the flag.
+      So it does not hide. Steam's own launch screen is a full-screen overlay
+      above the app page, and these panels sit at z-index 1 within it, so there
+      was nothing to get out of the way of. Not flickering matters more than
+      hiding a panel that was already covered.
     */
-    useEffect(() => {
-        const onStart = SteamClient.Apps.RegisterForGameActionStart(
-            (_actionType: number, strAppId: string, actionName: string) => {
-                setGameLaunching(
-                    actionName === 'LaunchApp' &&
-                        appId === Number.parseInt(strAppId, 10)
-                );
-            }
-        );
-        const onEnd = SteamClient.Apps.RegisterForGameActionEnd(() =>
-            setGameLaunching(false)
-        );
-        return () => {
-            onStart.unregister();
-            onEnd.unregister();
-        };
-    }, [appId]);
+
     const {
         mainStat,
         mainPlusStat,
@@ -74,14 +52,13 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
     const hideDetails = usePreference();
     const appearance = useAppearance();
     const baseClass = hltbStyle === null ? 'hltb-info-absolute' : 'hltb-info';
-    // Hide if there are no stats, show stats is false, all stats are hidden, or the game is launching
+    // Hidden when there is nothing to show, or the user has hidden this game.
     const hide =
         (mainStat === mainPlusStat &&
             mainPlusStat === completeStat &&
             completeStat === allStylesStat &&
             allStylesStat === '--') ||
-        !showStats ||
-        gameLaunching;
+        !showStats;
     let hltbInfoStyle = '';
     switch (hltbStyle) {
         case 'clean':

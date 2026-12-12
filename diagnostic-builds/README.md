@@ -5,7 +5,12 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase17-fix-launch-flicker.zip` | Everything so far, plus the fix for the screen flicker when pressing Play. **Install this one.** |
+| `phase18-no-launch-flicker.zip` | Everything so far, and the stats panel no longer reacts to a game launching at all. **Install this one.** |
+
+The panel used to hide itself while a game started up. It does not any more,
+because toggling a composited element at the moment Steam animates the launch
+is what made the screen blink, and there is no cheap version of that toggle.
+Steam's launch screen covers the page anyway, so nothing is gained by hiding.
 
 The sort page has a **Space below the header** slider, defaulting to 110px.
 Deriving that from the height Steam publishes was tried and did not clear the

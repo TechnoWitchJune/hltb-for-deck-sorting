@@ -65,8 +65,30 @@ export const patchAppPage = () => {
                                 }
                             );
 
+                            /*
+                              The key is load-bearing, and its absence was a
+                              second source of the flicker on pressing Play.
+
+                              This element is spliced into a children array
+                              Steam rebuilds on every render of the page, and
+                              without a key React matches children by position.
+                              Pressing Play changes that page -- the action
+                              button and the status panel both change -- so the
+                              array can differ in length, our element can land
+                              at a different index, and React then unmounts the
+                              old panel and mounts a new one.
+
+                              A remount is visible: a fresh mount starts with no
+                              cached times and an unresolved style, both of
+                              which render hidden, so the panel blinks out and
+                              back as the stats and settings resolve from
+                              storage again. With a stable key React matches it
+                              across renders wherever it sits, and updates it in
+                              place instead.
+                            */
                             const component = (
                                 <GameStats
+                                    key="hltb-sorting"
                                     id="hltb-sorting"
                                     game={game}
                                     appId={appId}
