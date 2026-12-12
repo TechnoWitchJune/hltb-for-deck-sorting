@@ -26,6 +26,45 @@ function makeLocalStorage() {
 }
 
 /**
+ * Just enough `document` for a stylesheet to be installed into a head.
+ *
+ * Exists because the plugin now injects its stylesheet at load instead of
+ * rendering a <style> inside the stats panel, and "the sheet is installed once
+ * at load and removed on dismount" is exactly the kind of claim this harness
+ * can hold to account. Elements are plain objects; nothing here parses CSS.
+ */
+function makeDocument() {
+    const children = [];
+    const head = {
+        children,
+        appendChild: (element) => {
+            children.push(element);
+            return element;
+        },
+        removeChild: (element) => {
+            const at = children.indexOf(element);
+            if (at > -1) children.splice(at, 1);
+            return element;
+        },
+    };
+    return {
+        head,
+        createElement: (tag) => {
+            const element = {
+                tagName: String(tag).toUpperCase(),
+                id: '',
+                textContent: '',
+                remove() {
+                    head.removeChild(this);
+                },
+            };
+            return element;
+        },
+        getElementById: (id) => children.find((c) => c.id === id) ?? null,
+    };
+}
+
+/**
  * Stand-in for @decky/ui, which the real loader exposes as window.DFL.
  *
  * Every component is a plain function so React can render it, and the patch
@@ -226,6 +265,7 @@ function makeSandbox() {
         appStore: { GetAppOverviewByAppID: () => null },
         LocalizationManager: { m_rgLocalesToUse: ['en'] },
         localStorage: makeLocalStorage(),
+        document: makeDocument(),
     };
 
     // The bundle is built with `context: 'window'`, and several deps check for

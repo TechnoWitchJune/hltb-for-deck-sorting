@@ -5,12 +5,44 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase18-no-launch-flicker.zip` | Everything so far, and the stats panel no longer reacts to a game launching at all. **Install this one.** |
+| `phase19-launch-flicker-root-cause.zip` | Everything so far, and four fixes for the flicker on pressing Play. **Install this one.** |
 
-The panel used to hide itself while a game started up. It does not any more,
-because toggling a composited element at the moment Steam animates the launch
-is what made the screen blink, and there is no cheap version of that toggle.
-Steam's launch screen covers the page anyway, so nothing is gained by hiding.
+## The flicker on pressing Play
+
+That the flicker survived `default` -- the one layout with no transform and no
+z-index in it -- is what ruled out the explanation the previous build was built
+on, and pointed at three causes that have nothing to do with which style is
+selected. All four are fixed here:
+
+1. **The stylesheet was inside the panel.** It was a `<style>` element returned
+   by the component, so it entered and left the *document* every time the panel
+   was unspliced and respliced from Steam's page. Adding or removing a
+   stylesheet invalidates style for the whole document, and it was landing on
+   the frames Steam uses to animate the launch overlay. It is now installed once
+   at plugin load and removed on dismount; nothing a render does can touch it.
+2. **A render that did not recognise the page dropped the panel.** The splice
+   looks for a specific block below the artwork, and when it could not find one
+   it logged and left the panel out of the array entirely -- so React unmounted
+   it and mounted it again on the next render that did match. Pressing Play is
+   exactly the kind of render that changes that page's shape. The panel is now
+   appended instead, so it can be in the wrong place for a frame but can never
+   blink.
+3. **The page component was handed to React as a new type every render.** The
+   helper that wraps it marks the *element* as wrapped rather than the component
+   the element points at, and Steam builds a fresh element every render -- so the
+   mark was never seen and the component was cloned again every time. React
+   compares types by identity, so it was unmounting and rebuilding the entire
+   hero view on every render of the page, launch or not. The clone is now made
+   once and reused.
+4. **Every layout but `default` asked the compositor for a layer** inside that
+   hero view, through a `transform` on the stats list and a `z-index` on two of
+   the containers. Every one of those was a static offset, so they are insets
+   and relative positions now: identical pixels, no layer. This is the one the
+   previous build was aimed at, and on its own it was not enough.
+
+If the flicker is gone, the thing to check next is that nothing *moved*: the
+offsets in 4 were rewritten in a different CSS property, and the play bar's
+wordmark and clock nudges in particular are worth a look.
 
 The sort page has a **Space below the header** slider, defaulting to 110px.
 Deriving that from the height Steam publishes was tried and did not clear the

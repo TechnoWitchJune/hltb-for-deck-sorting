@@ -134,6 +134,43 @@ if (instance) {
     if (!record.patches.some((p) => p.path.includes('/library/app/'))) {
         failures.push('the app page was not patched, so the stats panel cannot appear');
     }
+
+    /*
+      The stats block's stylesheet belongs to the document, not to the panel.
+      Rendered as a <style> inside the panel it left the document every time the
+      panel was unspliced from Steam's page and re-entered on the next render,
+      which invalidates style document-wide -- on the frames Steam animates a
+      game launch, which is what flickered. Asserted here because "installed at
+      load" is a load-time claim, and because a sheet that is silently never
+      installed renders every layout unstyled.
+    */
+    const sheets = sandbox.document.head.children.filter(
+        (element) => element.tagName === 'STYLE'
+    );
+    if (sheets.length !== 1) {
+        failures.push(
+            `expected exactly one stylesheet installed at load, found ${sheets.length}`
+        );
+    } else if (!sheets[0].textContent.includes('.hltb-info')) {
+        failures.push('the installed stylesheet does not contain the panel rules');
+    } else if (
+        // Comments stripped first: that sheet explains at length why these
+        // properties are not in it, and the explanation is not a violation.
+        /(^|[^-])\btransform\s*:|z-index\s*:|opacity\s*:/.test(
+            sheets[0].textContent.replace(/\/\*[\s\S]*?\*\//g, '')
+        )
+    ) {
+        /*
+          These are the properties that give a box its own stacking context or
+          compositing layer, and every rule in that sheet styles a box spliced
+          into Steam's hero view. A layer underneath the full-screen overlay
+          Steam animates on launch is the flicker. Every offset in there has a
+          static equivalent, so this is a line that can simply stay drawn.
+        */
+        failures.push(
+            'the stylesheet uses transform, z-index or opacity inside Steam\'s hero view'
+        );
+    }
 }
 
 // ----------------------------------------------------------------- render
@@ -194,6 +231,179 @@ if (libraryRoute && typeof libraryRoute.component === 'function') {
     }
 }
 
+// ------------------------------------------------------------- app page patch
+
+/*
+  Drives the app-page patch against a synthetic copy of the shape it walks.
+
+  This is the part of the plugin that runs inside Steam's own render, and every
+  bug it has had has been one of three: it threw where React could not survive
+  it, it silently left the panel out of the page for a render, or it handed React
+  a new component type and got the whole hero view remounted. None of those are
+  visible to a render that merely does not throw, and all three are checkable
+  here -- against the built bundle, with no device involved.
+
+  The tree below is Steam's, as far as this plugin reads it. It is a guess about
+  a client build either way; what matters is that the plugin's behaviour on a
+  tree it *does* recognise is pinned, and that a tree it does not recognise
+  cannot take the page down.
+*/
+const spliceTarget = () => ({
+    props: {
+        childFocusDisabled: false,
+        navRef: {},
+        children: { props: { details: {}, overview: {}, bFastRender: false } },
+    },
+});
+
+/**
+ * One app page, rendered as many times as you like.
+ *
+ * What is stable here and what is fresh per render is the whole point, and it
+ * matches the client: Steam's page *component* is one shared object for the
+ * lifetime of the client, while the elements pointing at it and the array of
+ * blocks below the artwork are rebuilt from scratch on every render. Getting
+ * that backwards in this harness hides the exact defect it is here to catch --
+ * a plugin that re-wraps the shared component every render gives React a new
+ * type each time, and React answers by remounting the page.
+ */
+const makeAppPage = (patch, appId = 440, title = 'Team Fortress 2') => {
+    let children = [];
+    const pageType = {
+        $$typeof: Symbol.for('react.memo'),
+        type: () => ({
+            props: {
+                children: [
+                    null,
+                    { props: { children: { props: { children } } } },
+                ],
+            },
+        }),
+    };
+    const routeProps = {
+        renderFunc: () => ({
+            props: {
+                children: {
+                    type: pageType,
+                    props: { overview: { appid: appId, display_name: title } },
+                },
+            },
+        }),
+    };
+    const props = { path: '/library/app/:appid', children: { props: routeProps } };
+    return {
+        render(nextChildren) {
+            children = nextChildren;
+            // The route patch runs once per render of the route, on the same
+            // props object -- which is what makes patch stacking possible.
+            patch(props);
+            const ret1 = routeProps.renderFunc();
+            const wrappedType = ret1.props.children.type;
+            // React renders the element's type; this is that call.
+            wrappedType.type();
+            return { wrappedType, children: nextChildren };
+        },
+    };
+};
+
+const appPatch = record.patches.find((p) => p.path.includes('/library/app/'));
+if (appPatch) {
+    const patch = appPatch.fn;
+    const panelOf = (children) =>
+        children.find((c) => c?.props?.id === 'hltb-sorting');
+    const page = makeAppPage(patch);
+
+    // 1. The panel lands in a recognised tree, before the block it belongs in.
+    const first = page.render([spliceTarget()]);
+    if (!panelOf(first.children)) {
+        failures.push('the stats panel was not spliced into a tree it recognises');
+    } else if (first.children.indexOf(panelOf(first.children)) !== 0) {
+        failures.push('the stats panel was spliced after the block it belongs before');
+    }
+
+    // 2. An unrecognised tree still gets the panel, rather than losing it for a
+    //    render and remounting it on the next one. This is the launch case: the
+    //    page's shape changes, and the panel must not blink.
+    const unrecognised = page.render([{ props: { something: 'else' } }]);
+    if (!panelOf(unrecognised.children)) {
+        failures.push(
+            'the stats panel was dropped from a tree the selectors did not match, so it will remount'
+        );
+    }
+
+    // 3. The page component's type is the same object across renders. A new one
+    //    each render means React unmounts the hero view and mounts a new one,
+    //    every render -- full screen, including during a launch.
+    const second = page.render([spliceTarget()]);
+    if (!second.wrappedType) {
+        failures.push('the page component was not wrapped at all');
+    } else if (first.wrappedType !== second.wrappedType) {
+        failures.push(
+            'the page component was wrapped again on the second render; React will remount the whole page'
+        );
+    }
+
+    // 4. The panel element itself is reused for the same game, so React has
+    //    nothing to diff on a page that re-renders for small reasons.
+    if (panelOf(first.children) !== panelOf(second.children)) {
+        failures.push('a new panel element was built for a second render of the same game');
+    }
+
+    // 5. Shapes this plugin does not understand must not throw: these handlers
+    //    run inside Steam's render, where a throw unwinds to an error boundary
+    //    and takes the page with it.
+    const hostile = [
+        {},
+        { path: '/library/app/:appid' },
+        { path: '/library/app/:appid', children: {} },
+        { path: '/library/app/:appid', children: { props: {} } },
+        { path: '/library/app/:appid', children: { props: { renderFunc: null } } },
+    ];
+    for (const props of hostile) {
+        try {
+            patch(props);
+        } catch (error) {
+            failures.push(
+                `the route patch threw on ${JSON.stringify(props)}: ${trace(error)}`
+            );
+        }
+    }
+    try {
+        const broken = {
+            path: '/library/app/:appid',
+            children: { props: { renderFunc: () => ({ props: {} }) } },
+        };
+        patch(broken);
+        broken.children.props.renderFunc();
+    } catch (error) {
+        failures.push(`the render patch threw on a page with no overview: ${trace(error)}`);
+    }
+    try {
+        const noChildren = {
+            path: '/library/app/:appid',
+            children: {
+                props: {
+                    renderFunc: () => ({
+                        props: {
+                            children: {
+                                type: { $$typeof: Symbol.for('react.memo'), type: () => ({ props: {} }) },
+                                props: { overview: { appid: 7, display_name: 'x' } },
+                            },
+                        },
+                    }),
+                },
+            },
+        };
+        patch(noChildren);
+        const ret1 = noChildren.children.props.renderFunc();
+        ret1.props.children.type.type();
+    } catch (error) {
+        failures.push(`the splice patch threw on a page with no block row: ${trace(error)}`);
+    }
+} else if (instance) {
+    notes.push('app-page patch not registered, so its behaviour was not exercised');
+}
+
 // --------------------------------------------------------------- teardown
 
 if (instance && typeof instance.onDismount === 'function') {
@@ -208,6 +418,9 @@ if (instance && typeof instance.onDismount === 'function') {
                 .map((r) => r.path)
                 .join(', ')}`
         );
+    }
+    if (sandbox.document.head.children.some((e) => e.tagName === 'STYLE')) {
+        failures.push('onDismount left the stylesheet in the document');
     }
 }
 

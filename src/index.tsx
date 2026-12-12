@@ -10,6 +10,7 @@ import { LoadingScreen } from './components/LoadingScreen';
 import { LibraryPage } from './components/LibraryPage/LibraryPage';
 import { startLibraryWatcher } from './services/backfill';
 import { LIBRARY_ROUTE, LOADING_ROUTE } from './routes';
+import { ensureStyleSheet, removeStyleSheet } from './services/styleSheet';
 
 /**
  * Run a load-time step without letting it take the whole plugin down.
@@ -29,6 +30,15 @@ function attempt<T>(label: string, fn: () => T): T | undefined {
 }
 
 export default definePlugin(() => {
+    /*
+      Before anything can render. The stats block's stylesheet belongs to the
+      document, not to the component: rendered as a <style> inside the panel, it
+      left and re-entered the document every time the panel was unspliced and
+      respliced, which invalidates style for the whole page -- on the same frames
+      Steam animates a game launch. See services/styleSheet.ts.
+    */
+    attempt('stylesheet', () => ensureStyleSheet());
+
     const libraryContextMenuPatch = attempt('context menu patch', () =>
         contextMenuPatch(findLibraryContextMenu())
     );
@@ -78,6 +88,7 @@ export default definePlugin(() => {
                 routerHook.removeRoute(LOADING_ROUTE);
                 routerHook.removeRoute(LIBRARY_ROUTE);
             });
+            attempt('stylesheet teardown', () => removeStyleSheet());
         },
     };
 });

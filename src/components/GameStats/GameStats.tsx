@@ -1,11 +1,12 @@
 import { DialogButtonPrimary, Navigation } from '@decky/ui';
+import { useEffect, useRef } from 'react';
 import useHltb from '../../hooks/useHltb';
 import { usePreference, useStyle } from '../../hooks/useStyle';
-import style from './style';
 import { useStatPreferences } from '../../hooks/useStatPreferences';
 import useLocalization from '../../hooks/useLocalization';
 import { appearanceVars, useAppearance } from '../../hooks/useAppearance';
 import { ClockIcon } from './ClockIcon';
+import { ensureStyleSheet } from '../../services/styleSheet';
 
 type GameStatsProps = {
     game: string;
@@ -15,27 +16,42 @@ type GameStatsProps = {
 
 export const GameStats = ({ game, appId, id }: GameStatsProps) => {
     const lang = useLocalization();
+    const wrapper = useRef<HTMLDivElement>(null);
+
+    /*
+      The stylesheet is installed once at plugin load, into the main document.
+      This is a safety net for the case where Steam renders the app page in a
+      different window than the one the plugin loaded into, where that sheet
+      would not apply and every layout would render unstyled.
+
+      Only ever adds, and only when absent, so it cannot reintroduce the
+      add/remove churn that moving the sheet out of this component removed: see
+      services/styleSheet.ts.
+    */
+    useEffect(() => {
+        ensureStyleSheet(wrapper.current?.ownerDocument);
+    }, []);
 
     /*
       Nothing here reacts to a game launching, deliberately.
 
       This used to hide itself while the game being launched started up, by
-      flipping the wrapper to display:none. That is what made the screen blink
-      when Play was pressed: this element is spliced into Steam's hero view and
-      its layouts use absolute positioning and transforms, so it owns a
-      compositing layer -- and toggling display on the ancestor of one destroys
-      and recreates the layer, forcing a layout and paint of the whole page.
+      flipping the wrapper to display:none, and that toggle was the first thing
+      blamed for the screen blinking when Play was pressed. It was not the
+      cause: removing it left the flicker exactly where it was.
 
-      Fixing the listener leak behind it reduced that from a burst of flips to a
-      single one, and a single one was still visible. There is no cheaper way to
-      do it either: visibility or opacity avoid the reflow but still discard the
-      layer, and the real problem is changing anything about a composited
-      element at the exact moment Steam is animating the launch.
+      It stays removed all the same, because it was protecting against nothing.
+      Steam's launch screen is a full-screen overlay above the app page, so
+      there was never anything for the panel to get out of the way of, and
+      changing how this element is painted on the frames Steam uses to animate
+      that overlay is the one thing worth not doing here.
 
-      So it does not hide. Steam's own launch screen is a full-screen overlay
-      above the app page, and these panels sit at z-index 1 within it, so there
-      was nothing to get out of the way of. Not flickering matters more than
-      hiding a panel that was already covered.
+      What the flicker actually was: a stylesheet entering and leaving the
+      document as the panel was unspliced and respliced (now installed once at
+      load, see services/styleSheet.ts), the page component being handed to
+      React as a new type every render (see patches/LibraryApp.tsx), and every
+      layout but one asking the compositor for a layer inside the hero view via
+      a transform (see the note at the top of sheet.ts).
     */
 
     const {
@@ -122,6 +138,7 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
     return (
         <div
             id={id}
+            ref={wrapper}
             style={{
                 display: hide ? 'none' : 'block',
                 // The appearance preferences reach the stylesheet from here, so
@@ -129,7 +146,6 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
                 ...appearanceVars(appearance),
             }}
         >
-            {style}
             <div
                 className={`${baseClass} ${hltbInfoStyle} ${hltbInfoPosition} ${
                     inlineLabels ? 'hltb-inline-labels' : ''

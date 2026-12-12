@@ -1,15 +1,30 @@
 /*
-  One injected stylesheet for the stats block.
+  The stylesheet for the stats block, as text.
+
+  Plain text rather than a <style> element rendered by the component, which is
+  what it used to be. That put a stylesheet inside the panel's own subtree, so
+  any render in which the panel was not spliced into Steam's page took the sheet
+  out of the document and the next one put it back -- a document-wide style
+  invalidation, landing on whichever frame Steam happened to be animating. It is
+  now installed once at plugin load by services/styleSheet.ts and no render can
+  touch it.
 
   Sizes and colours come in as CSS custom properties set on the wrapper element
   (see appearanceVars in hooks/useAppearance.ts) rather than being baked in
-  here, so changing a font size does not mean re-injecting a <style> tag. Every
-  var carries a fallback equal to the value this sheet used before it was
+  here, so changing a font size does not mean re-injecting the sheet. Every var
+  carries a fallback equal to the value this sheet used before it was
   configurable, so the sheet still renders correctly on its own.
+
+  Nothing in here may use transform, z-index, opacity, filter or will-change.
+  These rules style boxes spliced into the middle of Steam's hero view, and
+  those are the properties that give a box its own stacking context or
+  compositing layer. Steam animates a full-screen overlay over that view when a
+  game launches, and a layer appearing underneath an animating full-screen layer
+  is what made the screen flicker on pressing Play. Every offset below is a
+  static one, so position/inset/margin express all of them without asking the
+  compositor for anything.
 */
-export default (
-    <style>
-        {`
+export const SHEET = `
 
 #hltb-sorting{
     position: relative;
@@ -67,40 +82,39 @@ export default (
 .hltb-info-playbar {
     background: var(--hltb-background, transparent);
     position: absolute;
-    top: 0;
-    left: 0;
     width: fit-content;
     height: fit-content;
     border: none;
     box-sizing: border-box;
     padding: var(--hltb-padding, 0px);
     white-space: nowrap;
-    /* Both offsets on the container, so one transform moves the whole strip. */
     /*
-      Its own Y offset rather than the shared text offset, so the strip can be
-      dropped into the bar without that also moving the stats inside every
-      other layout.
+      Both offsets as insets on the already-absolute container, so one pair of
+      numbers moves the whole strip. This was a translate(), which is the same
+      pixels and a worse idea: a transform gives the box its own layer inside
+      Steam's hero view, and that is what flickered when the launch overlay
+      animated over it. An absolute box is positioned by its insets at no cost,
+      so the offsets start from the 0,0 anchor and go anywhere from there,
+      negative included.
     */
-    transform: translate(
-        var(--hltb-playbar-x, 0px),
-        var(--hltb-playbar-y, 0px)
-    );
+    left: var(--hltb-playbar-x, 0px);
+    top: var(--hltb-playbar-y, 0px);
     /* A row, so the clock can sit beside the stats as a sibling. */
     display: flex;
     align-items: center;
-    z-index: 1;
 }
 
 /*
-  The list carries no transform of its own here. In the other layouts the
-  vertical offset is applied to the list; for this one it is part of the
-  container's translate above, and leaving both in place would move the strip
-  twice for one slider.
+  The list carries no offset of its own here. In the other layouts the vertical
+  offset is applied to the list; for this one it is one of the container's
+  insets above, and leaving both in place would move the strip twice for one
+  slider.
 */
 .hltb-info-playbar ul {
     padding: 0;
     margin: 0;
-    transform: none;
+    position: static;
+    top: auto;
 }
 
 /*
@@ -142,20 +156,25 @@ export default (
 */
 .hltb-playbar-wordmark {
     position: absolute;
-    bottom: 100%;
-    left: 50%;
     white-space: nowrap;
     pointer-events: none;
     font-size: var(--hltb-wordmark-size, 12px);
     color: var(--hltb-wordmark-color, inherit);
     /*
-      -50% centres it on the strip; the two offsets are the user's, applied
-      after, so moving it does not fight the centring.
+      Centred by spanning the strip and centring the text within it, rather than
+      by left:50% and a -50% translate of its own width. Same result, no
+      transform -- see the note at the top of this sheet.
+
+      The user's X offset shifts both edges by the same amount, so the span
+      moves bodily and the text stays centred in it: the wordmark therefore
+      moves by exactly the number on the slider, not half of it, which is what
+      stretching one edge would have done. Y counts downwards to match the
+      slider's label, hence the subtraction from a bottom edge.
     */
-    transform: translate(
-        calc(-50% + var(--hltb-wordmark-x, 0px)),
-        var(--hltb-wordmark-y, 0px)
-    );
+    left: var(--hltb-wordmark-x, 0px);
+    right: calc(-1 * var(--hltb-wordmark-x, 0px));
+    bottom: calc(100% - var(--hltb-wordmark-y, 0px));
+    text-align: center;
     /*
       An approximation of HowLongToBeat's own wordmark, not the real thing:
       their logo is a branded asset in a licensed typeface, and there is no way
@@ -179,11 +198,16 @@ export default (
     flex: 0 0 auto;
     color: var(--hltb-clock-color, inherit);
     font-size: var(--hltb-clock-size, 18px);
+    /*
+      Relative insets rather than a translate, for the reason at the top of this
+      sheet. Relative positioning moves the painted box without disturbing the
+      flex layout around it, which is exactly what the translate was for: the
+      stats beside it do not shift when the clock is nudged.
+    */
+    position: relative;
+    left: var(--hltb-clock-x, 0px);
+    top: var(--hltb-clock-y, 0px);
     margin-right: var(--hltb-label-gap, 0px);
-    transform: translate(
-        var(--hltb-clock-x, 0px),
-        var(--hltb-clock-y, 0px)
-    );
 }
 
 .hltb-info-absolute {
@@ -247,10 +271,17 @@ export default (
     flex-direction: column;
     justify-content: center;
     /*
-      Above the hero artwork, but deliberately only just: a large value would
-      also put it over Steam's own modals and the Quick Access panel.
+      No z-index, deliberately.
+
+      It used to carry z-index: 1 to sit above the hero artwork. A z-index on a
+      positioned box makes it a stacking context, which is one of the things
+      that earns a box its own compositing layer -- and a layer inside the hero
+      view is what flickered when Steam animated the launch overlay over it. It
+      is not needed for the job either: a positioned element already paints
+      above the non-positioned artwork behind it, and against Steam's own
+      positioned siblings document order decides, which this plugin controls by
+      where it splices itself in.
     */
-    z-index: 1;
 }
 
 .hltb-info-vertical-left {
@@ -279,7 +310,14 @@ export default (
     flex: 0 0 auto;
     padding: 0;
     margin: 0;
-    transform: translateY(var(--hltb-text-offset, 0px));
+    /*
+      The vertical offset, as a relative inset rather than a translateY. Both
+      move the painted list without moving anything around it; only one of them
+      asks the compositor for a layer inside Steam's hero view, which is what
+      flickered. See the note at the top of this sheet.
+    */
+    position: relative;
+    top: var(--hltb-text-offset, 0px);
 }
 
 /*
@@ -292,7 +330,9 @@ export default (
 .hltb-info-clean-default ul {
     padding: 0 35px;
     margin: 0;
-    transform: translateY(var(--hltb-text-offset, 0px));
+    /* Relative inset, not a translateY -- see .hltb-info-clean ul above. */
+    position: relative;
+    top: var(--hltb-text-offset, 0px);
 }
 
 /*
@@ -344,13 +384,17 @@ export default (
     margin: 0;
     list-style: none;
     /*
-      Shifts the block off centre, by the user's offset. A transform rather than
-      a change to the centring, so 0 keeps meaning exactly "centred" whatever
-      the height of the bar or the block, and so moving it costs no layout.
-      Where the stats should sit depends on the artwork behind them, which
-      differs per game and is not something this plugin can see.
+      Shifts the block off centre, by the user's offset. A relative inset rather
+      than a change to the centring, so 0 keeps meaning exactly "centred"
+      whatever the height of the bar or the block. Where the stats should sit
+      depends on the artwork behind them, which differs per game and is not
+      something this plugin can see.
+
+      This was a translateY, which looked identical and cost a compositing layer
+      inside Steam's hero view -- see the note at the top of this sheet.
     */
-    transform: translateY(var(--hltb-text-offset, 0px));
+    position: relative;
+    top: var(--hltb-text-offset, 0px);
 }
 
 .hltb-info ul li {
@@ -407,8 +451,17 @@ export default (
     color: var(--hltb-label-color, inherit);
 }
 
+/*
+  The labels in the vertical bar read as secondary to the times above them.
+
+  A dimmed colour rather than opacity: 0.75, which is what this was. Opacity
+  below 1 makes a box a stacking context for the same reason a z-index does, and
+  this sheet keeps all of those out of Steam's hero view -- see the note at the
+  top. Only the fallback is dimmed, so a label colour the user has actually
+  chosen arrives at the brightness they chose.
+*/
 .hltb-info-vertical .hltb-label {
-    opacity: 0.75;
+    color: var(--hltb-label-color, rgba(255, 255, 255, 0.75));
 }
 
 .hltb-details-btn {
@@ -437,6 +490,4 @@ export default (
 .hltb-details-btn:hover {
     color: white !important;
 }
-`}
-    </style>
-);
+`;
