@@ -153,23 +153,39 @@ if (instance) {
         );
     } else if (!sheets[0].textContent.includes('.hltb-info')) {
         failures.push('the installed stylesheet does not contain the panel rules');
-    } else if (
-        // Comments stripped first: that sheet explains at length why these
-        // properties are not in it, and the explanation is not a violation.
-        /(^|[^-])\btransform\s*:|z-index\s*:|opacity\s*:/.test(
-            sheets[0].textContent.replace(/\/\*[\s\S]*?\*\//g, '')
-        )
-    ) {
+    } else {
         /*
-          These are the properties that give a box its own stacking context or
-          compositing layer, and every rule in that sheet styles a box spliced
-          into Steam's hero view. A layer underneath the full-screen overlay
-          Steam animates on launch is the flicker. Every offset in there has a
+          transform and opacity are what earn a box its own compositing layer,
+          and every rule in that sheet styles a box spliced into Steam's hero
+          view -- where a layer under the full-screen overlay Steam animates on
+          launch was a suspect for the flicker. Every offset in there has a
           static equivalent, so this is a line that can simply stay drawn.
+
+          z-index is not on the list. The play-bar strip shares a band with
+          Steam's own controls and has to paint above them, which nothing else
+          expresses; removing it is what hid the strip in phase 19. What is
+          checked instead is that no single rule carries both, since a stacking
+          context that is also a transformed box is the pairing that promotes a
+          layer.
+
+          Comments are stripped first: the sheet explains at length why these
+          properties are not in it, and the explanation is not a violation.
         */
-        failures.push(
-            'the stylesheet uses transform, z-index or opacity inside Steam\'s hero view'
-        );
+        const css = sheets[0].textContent.replace(/\/\*[\s\S]*?\*\//g, '');
+        const transformed = (block) => /(^|[^-])\btransform\s*:/.test(block);
+        const forbidden = css
+            .split('}')
+            .filter(
+                (block) => transformed(block) || /\bopacity\s*:/.test(block)
+            )
+            .map((block) => block.split('{')[0].trim().replace(/\s+/g, ' '));
+        if (forbidden.length) {
+            failures.push(
+                `the stylesheet uses transform or opacity inside Steam's hero view: ${forbidden.join(
+                    '; '
+                )}`
+            );
+        }
     }
 }
 

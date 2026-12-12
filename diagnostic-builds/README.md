@@ -5,7 +5,21 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase19-launch-flicker-root-cause.zip` | Everything so far, and four fixes for the flicker on pressing Play. **Install this one.** |
+| `phase20-playbar-above-steams-bar.zip` | Phase 19's flicker fixes, with the play-bar strip visible again. **Install this one.** |
+
+The flicker is fixed, confirmed on a device. Phase 19 did hide the play-bar
+strip, though: it took `z-index: 1` off that layout, and among positioned boxes
+that all leave z-index alone it is document order that decides what paints on
+top -- the panel is spliced in *before* the block holding the Play button, so the
+strip ended up underneath Steam's own bar.
+
+That one line is back, on that one layout. It is the safest of the four phase 19
+changes to put back, because the CSS layer story was the least supported of
+them: `default` flickered too, and that layout never had a transform or a
+z-index. What is *not* back is the transform that used to sit on the same box --
+a z-index makes a box a stacking context, and it is the pairing of the two that
+earns it a compositing layer. If a flicker ever returns, that line is the first
+thing to try removing, at the cost of the strip disappearing again.
 
 ## The flicker on pressing Play
 
@@ -38,9 +52,11 @@ selected. All four are fixed here:
    hero view, through a `transform` on the stats list and a `z-index` on two of
    the containers. Every one of those was a static offset, so they are insets
    and relative positions now: identical pixels, no layer. This is the one the
-   previous build was aimed at, and on its own it was not enough.
+   previous build was aimed at, and on its own it was not enough -- and the
+   play bar's `z-index` turned out to be needed for a different reason, so it is
+   back as of phase 20. See the top of this file.
 
-If the flicker is gone, the thing to check next is that nothing *moved*: the
+The thing to check next is that nothing *moved*: the
 offsets in 4 were rewritten in a different CSS property, and the play bar's
 wordmark and clock nudges in particular are worth a look.
 

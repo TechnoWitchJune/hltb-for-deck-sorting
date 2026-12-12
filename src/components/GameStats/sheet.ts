@@ -15,14 +15,18 @@
   carries a fallback equal to the value this sheet used before it was
   configurable, so the sheet still renders correctly on its own.
 
-  Nothing in here may use transform, z-index, opacity, filter or will-change.
-  These rules style boxes spliced into the middle of Steam's hero view, and
-  those are the properties that give a box its own stacking context or
-  compositing layer. Steam animates a full-screen overlay over that view when a
-  game launches, and a layer appearing underneath an animating full-screen layer
-  is what made the screen flicker on pressing Play. Every offset below is a
-  static one, so position/inset/margin express all of them without asking the
-  compositor for anything.
+  Nothing in here may use transform, opacity, filter or will-change. These rules
+  style boxes spliced into the middle of Steam's hero view, and those are the
+  properties that earn a box its own compositing layer. Steam animates a
+  full-screen overlay over that view when a game launches, and a layer appearing
+  under an animating full-screen one was a suspect for the flicker on pressing
+  Play. Every offset below is a static one, so position/inset/margin express all
+  of them without asking the compositor for anything.
+
+  z-index is allowed, once, on .hltb-info-playbar, which needs it to paint above
+  Steam's own play bar at all -- see the note there. It is the pairing of a
+  z-index with a transform on one box that promotes a layer; a stacking context
+  on its own does not.
 */
 export const SHEET = `
 
@@ -91,17 +95,37 @@ export const SHEET = `
     /*
       Both offsets as insets on the already-absolute container, so one pair of
       numbers moves the whole strip. This was a translate(), which is the same
-      pixels and a worse idea: a transform gives the box its own layer inside
-      Steam's hero view, and that is what flickered when the launch overlay
-      animated over it. An absolute box is positioned by its insets at no cost,
-      so the offsets start from the 0,0 anchor and go anywhere from there,
-      negative included.
+      pixels and a worse idea: a transform is what earns a box its own
+      compositing layer, and a layer inside Steam's hero view was one of the
+      suspects for the flicker on pressing Play. An absolute box is positioned by
+      its insets at no cost, so the offsets start from the 0,0 anchor and go
+      anywhere from there, negative included.
     */
     left: var(--hltb-playbar-x, 0px);
     top: var(--hltb-playbar-y, 0px);
     /* A row, so the clock can sit beside the stats as a sibling. */
     display: flex;
     align-items: center;
+    /*
+      The one z-index left in this sheet, and it is load-bearing.
+
+      This strip is the only layout that shares a band with Steam's own
+      controls rather than covering artwork. Among positioned boxes that all
+      leave z-index at auto, document order decides what paints on top -- and
+      this panel is spliced in *before* the block holding the Play button, so
+      without a z-index the strip paints underneath it and is invisible. Taking
+      it out is exactly what hid the strip in phase 19. Splicing after that
+      block instead would fix the order and move the anchor every other layout
+      is measured from, which is a worse trade.
+
+      Safe in a way the old rule was not, because the transform above it is
+      gone: a z-index makes this box a stacking context, which is not the same
+      thing as a compositing layer, and the pairing of the two on one box is
+      the recipe that promotes it. If a flicker ever comes back, this line is
+      the first thing to try removing -- and the strip disappearing again is the
+      cost of doing so.
+    */
+    z-index: 1;
 }
 
 /*
@@ -271,16 +295,14 @@ export const SHEET = `
     flex-direction: column;
     justify-content: center;
     /*
-      No z-index, deliberately.
+      No z-index, unlike the play bar above.
 
-      It used to carry z-index: 1 to sit above the hero artwork. A z-index on a
-      positioned box makes it a stacking context, which is one of the things
-      that earns a box its own compositing layer -- and a layer inside the hero
-      view is what flickered when Steam animated the launch overlay over it. It
-      is not needed for the job either: a positioned element already paints
-      above the non-positioned artwork behind it, and against Steam's own
-      positioned siblings document order decides, which this plugin controls by
-      where it splices itself in.
+      This bar covers artwork, and artwork is not positioned: a positioned box
+      paints above it whatever the order. The play-bar strip has to beat Steam's
+      own positioned controls, which is a different problem and the only place
+      in this sheet that needs a stacking context. If the vertical bar is ever
+      found hiding behind something, the fix is the same one line, and it is
+      only this comment that says it is not needed.
     */
 }
 
