@@ -5,7 +5,7 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase16-clock-cutout-and-art-debug.zip` | Everything so far, plus a clock whose hands are real holes, and a diagnostic for the non-Steam artwork. **Install this one.** |
+| `phase17-fix-launch-flicker.zip` | Everything so far, plus the fix for the screen flicker when pressing Play. **Install this one.** |
 
 The sort page has a **Space below the header** slider, defaulting to 110px.
 Deriving that from the height Steam publishes was tried and did not clear the

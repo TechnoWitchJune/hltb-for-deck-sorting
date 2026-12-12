@@ -17,42 +17,49 @@ type GameStatsProps = {
 export const GameStats = ({ game, appId, id }: GameStatsProps) => {
     const [gameLaunching, setGameLaunching] = useState<boolean>(false);
     const lang = useLocalization();
-    const handleGameActionStart = (
-        _actionType: number,
-        strAppId: string,
-        actionName: string
-    ) => {
-        const gameActionAppId = parseInt(strAppId);
-        if (
-            actionName == 'LaunchApp' &&
-            appId == gameActionAppId &&
-            !gameLaunching
-        ) {
-            setGameLaunching(true);
-        } else {
-            setGameLaunching(false);
-        }
-    };
 
-    const onGameActionStart = SteamClient.Apps.RegisterForGameActionStart(
-        handleGameActionStart
-    );
     /*
-      The end event carries only the action id -- no appid and no action name --
-      so it can never match the LaunchApp branch above. This used to be the same
-      three-argument handler called with two undefineds, which always fell
-      through to clearing the flag; saying that directly is equivalent and lets
-      the callback match the signature Steam actually calls it with.
+      Registered in an effect, which is the whole of the launch-flicker fix.
+
+      These two calls used to sit in the render body, with a cleanup effect that
+      captured only the first render's handles. So every re-render registered
+      another pair of listeners and orphaned the previous pair, and nothing ever
+      unregistered them. This component re-renders readily -- four settings
+      hooks resolve from storage after mount, and since settings became live it
+      re-renders on any settings write as well -- so by the time Play is pressed
+      there are many listeners, not one.
+
+      Pressing Play then fired all of them. Each closed over the gameLaunching
+      value from its own render, and the old handler's condition included
+      `!gameLaunching`, so listeners disagreed: some set it true and some set it
+      false, in a burst. The wrapper's display flipped between none and block
+      several times, and because this element is spliced into Steam's hero view
+      with absolutely positioned, transformed children, each flip forced a
+      layout and paint of the whole page. That is the flicker.
+
+      The handler is also stateless now. Assigning the condition directly rather
+      than toggling makes it idempotent -- React drops a state update that does
+      not change the value -- so even a duplicate event cannot produce a second
+      render. The end event carries only an action id, no appid, so it can only
+      ever clear the flag.
     */
-    const onGameActionEnd = SteamClient.Apps.RegisterForGameActionEnd(() =>
-        setGameLaunching(false)
-    );
     useEffect(() => {
-        return function cleanup() {
-            onGameActionStart.unregister();
-            onGameActionEnd.unregister();
+        const onStart = SteamClient.Apps.RegisterForGameActionStart(
+            (_actionType: number, strAppId: string, actionName: string) => {
+                setGameLaunching(
+                    actionName === 'LaunchApp' &&
+                        appId === Number.parseInt(strAppId, 10)
+                );
+            }
+        );
+        const onEnd = SteamClient.Apps.RegisterForGameActionEnd(() =>
+            setGameLaunching(false)
+        );
+        return () => {
+            onStart.unregister();
+            onEnd.unregister();
         };
-    }, []);
+    }, [appId]);
     const {
         mainStat,
         mainPlusStat,
