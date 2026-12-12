@@ -30,9 +30,11 @@ export type AppArt = {
     iconUrls: string[];
     /** Wide images for the capsule row mode, best first. */
     capsuleUrls: string[];
+    /** Whether Steam reports this as a non-Steam shortcut. For diagnostics. */
+    shortcut: boolean;
 };
 
-const NO_ART: AppArt = { iconUrls: [], capsuleUrls: [] };
+const NO_ART: AppArt = { iconUrls: [], capsuleUrls: [], shortcut: false };
 
 /*
   The getters take the overview object rather than an appid, and
@@ -176,6 +178,26 @@ function shortcutIconUrl(appId: number, overview: unknown): string | null {
     return `data:image/${format};base64,${data}`;
 }
 
+/** True for a non-Steam shortcut, as the overview reports itself. */
+function isShortcut(overview: unknown): boolean {
+    const raw = overview as {
+        BIsShortcut?: () => boolean;
+        BIsModOrShortcut?: () => boolean;
+    } | null;
+    try {
+        // Either predicate may be absent depending on the client build, the
+        // same way services/library has to allow for.
+        return Boolean(raw?.BIsShortcut?.() ?? raw?.BIsModOrShortcut?.());
+    } catch {
+        return false;
+    }
+}
+
+/** Keep order, drop repeats. Several getters name the same cached file. */
+function dedupe(urls: string[]): string[] {
+    return urls.filter((url, index) => urls.indexOf(url) === index);
+}
+
 /*
   Resolved once per appid and kept.
 
@@ -215,15 +237,35 @@ function resolveAppArt(appId: number): AppArt {
     if (!overview) return NO_ART;
 
     /*
-      Widest net available for the capsule, because the obvious two getters
-      returned nothing on a real client.
+      Shortcuts are asked in a different order, and it matters.
 
-      Order is by how well the shape fits a wide slot and how likely the art is
-      to exist: the user's own landscape art, then Steam's landscape pair, then
-      the hero image, then app details, and only then the vertical capsules.
-      A portrait image in a 92x43 slot is cropped hard by object-fit, which is
-      poor but still more recognisable than an empty box.
+      A non-Steam game has no official art, so everything it does have is
+      either art the user set or art Steam generated for it -- and the
+      resolved paths in appDetailsStore are where the client's own library
+      reads a shortcut's custom capsule from. Asking the official getters
+      first put their answers, which for a shortcut are placeholders or
+      nothing, ahead of the real thing. Steam games keep the original order,
+      where the official art is the right answer and details are the fallback.
     */
+    const shortcut = isShortcut(overview);
+
+    const customArt = allUrls(store, overview, [
+        'GetCustomLandcapeImageURLs',
+        'GetCustomHeroImageURLs',
+        'GetCustomVerticalCapsuleURLs',
+    ]);
+    const officialWide = allUrls(store, overview, [
+        'GetCachedLandscapeImageURLForApp',
+        'GetLandscapeImageURLForApp',
+    ]);
+    const details = detailsCapsules(appId);
+    // Portrait art is cropped hard in a wide slot, so it goes last either way.
+    const portrait = allUrls(store, overview, [
+        'GetCachedVerticalImageURLForApp',
+        'GetVerticalCapsuleURLForApp',
+        'GetPregeneratedVerticalCapsuleForApp',
+    ]);
+
     return {
         iconUrls: [
             ...allUrls(store, overview, ['GetIconURLForApp']),
@@ -232,26 +274,12 @@ function resolveAppArt(appId: number): AppArt {
                 (url): url is string => !!url
             ),
         ],
-        capsuleUrls: [
-            // The user's own art first: they chose it, and for a non-Steam
-            // game it is usually the only art that exists.
-            ...allUrls(store, overview, [
-                'GetCustomLandcapeImageURLs',
-                'GetCustomHeroImageURLs',
-                'GetCustomVerticalCapsuleURLs',
-            ]),
-            ...allUrls(store, overview, [
-                'GetCachedLandscapeImageURLForApp',
-                'GetLandscapeImageURLForApp',
-            ]),
-            ...detailsCapsules(appId),
-            // Portrait art is cropped hard in a wide slot, so it goes last.
-            ...allUrls(store, overview, [
-                'GetCachedVerticalImageURLForApp',
-                'GetVerticalCapsuleURLForApp',
-                'GetPregeneratedVerticalCapsuleForApp',
-            ]),
-        ],
+        shortcut,
+        capsuleUrls: dedupe(
+            shortcut
+                ? [...customArt, ...details, ...officialWide, ...portrait]
+                : [...customArt, ...officialWide, ...details, ...portrait]
+        ),
     };
 }
 

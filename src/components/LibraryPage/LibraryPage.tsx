@@ -122,6 +122,7 @@ export const LibraryPage = () => {
         { data: 'icon', label: lang('rowArtIcon') },
         { data: 'capsule', label: lang('rowArtCapsule') },
         { data: 'none', label: lang('rowArtNone') },
+        { data: 'debug', label: lang('rowArtDebug') },
     ];
 
     // Keeps the column header's spacer in step with the rows' art slot.

@@ -5,11 +5,27 @@ part of the plugin.
 
 | Zip | Contains |
 | --- | --- |
-| `phase15-header-and-shortcut-art.zip` | Everything so far, plus an adjustable gap below Steam's header and artwork for non-Steam games. **Install this one.** |
+| `phase16-clock-cutout-and-art-debug.zip` | Everything so far, plus a clock whose hands are real holes, and a diagnostic for the non-Steam artwork. **Install this one.** |
 
-The sort page now has a **Space below the header** slider, defaulting to 110px.
+The sort page has a **Space below the header** slider, defaulting to 110px.
 Deriving that from the height Steam publishes was tried and did not clear the
 header, so it is simply a number you can set.
+
+## Reporting the non-Steam artwork problem
+
+Artwork for non-Steam games has now failed twice, and both fixes were aimed
+blind. Rather than guess a third time, set **Artwork** to **Artwork
+diagnostics** and filter the list to a non-Steam game that has custom art. Each
+row then reads something like:
+
+    shortcut · icons 1 · caps 0
+    ...rid/1234567890p.png
+
+That is: whether Steam reports it as a shortcut, how many icon and capsule URLs
+came back, and the tail of the first one. Report a line or two for a game whose
+custom art is missing. `caps 0` means no URL was produced at all and the
+problem is in the lookup; a URL that is present but shows nothing means the
+path is real and the client will not serve it, which is a different fix.
 
 Two notes on the play bar. The wordmark is an *approximation* of HLTB's logo —
 their real one is a branded asset in a licensed typeface, and a plugin bundle

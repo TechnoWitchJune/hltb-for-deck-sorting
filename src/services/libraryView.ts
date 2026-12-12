@@ -21,7 +21,15 @@ export type RowArt =
     /** Wide header-shaped image. Taller rows, far more recognisable. */
     | 'capsule'
     /** No artwork at all, for the densest possible list. */
-    | 'none';
+    | 'none'
+    /*
+      Not artwork: a readout of what the art lookup actually found for each
+      game. Here because artwork for non-Steam games failed twice in a row and
+      each attempt to fix it blind cost a round trip to a device. This reports
+      the truth instead -- what Steam says about the game and which URLs came
+      back -- so a fix can be aimed rather than guessed.
+    */
+    | 'debug';
 
 export type LibraryView = {
     rowArt: RowArt;
@@ -53,6 +61,8 @@ export const ROW_ART_SIZE: Record<RowArt, { width: number; height: number }> = {
     // 92x43 keeps the ~2.15:1 of Steam's header art without rounding artefacts.
     capsule: { width: 92, height: 43 },
     none: { width: 0, height: 0 },
+    // Wide enough to read a truncated URL, which is the whole point of it.
+    debug: { width: 280, height: 40 },
 };
 
 /**

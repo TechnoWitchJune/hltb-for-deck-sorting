@@ -39,6 +39,41 @@ export const RowArtwork = ({ appId, mode }: RowArtworkProps) => {
 
     const { width, height } = ROW_ART_SIZE[mode];
     const art = getAppArt(appId);
+
+    /*
+      The diagnostic mode. Reports what Steam said about this game rather than
+      drawing anything: whether it is a shortcut, how many icon and capsule
+      candidates came back, and the tail of the first capsule URL -- the tail
+      because the useful part of these paths is the filename, and the start is
+      the same boilerplate on every one.
+    */
+    if (mode === 'debug') {
+        const first = art.capsuleUrls[0] ?? art.iconUrls[0] ?? '';
+        const tail = first.length > 34 ? `...${first.slice(-34)}` : first;
+        return (
+            <div
+                style={{
+                    flex: `0 0 ${width}px`,
+                    width,
+                    fontSize: '0.7em',
+                    fontFamily: 'monospace',
+                    lineHeight: 1.25,
+                    opacity: 0.85,
+                    overflow: 'hidden',
+                }}
+            >
+                <div>
+                    {`${art.shortcut ? 'shortcut' : 'steam'} · icons ${
+                        art.iconUrls.length
+                    } · caps ${art.capsuleUrls.length}`}
+                </div>
+                <div style={{ wordBreak: 'break-all' }}>
+                    {tail || 'no urls found'}
+                </div>
+            </div>
+        );
+    }
+
     const candidates = mode === 'capsule' ? art.capsuleUrls : art.iconUrls;
     const src = candidates[attempt] ?? null;
 

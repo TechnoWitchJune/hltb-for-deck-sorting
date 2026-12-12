@@ -569,8 +569,85 @@ check('a real icon URL is preferred over the base64 fallback', () => {
     ]);
 });
 
+check('a shortcut is asked for details before official art', () => {
+    /*
+      The order that matters for non-Steam games. They have no official art, so
+      whatever the official getters answer with is a placeholder or worse --
+      and appDetailsStore is where the client's own library reads a shortcut's
+      custom capsule from. Asking the official getters first put their useless
+      answers in front of the real artwork.
+    */
+    const got = withDetailsStore(
+        {
+            GetAppDetails: () => ({
+                libraryAssets: { strCapsuleImage: 'real-custom-art' },
+            }),
+        },
+        () =>
+            withAppStore(
+                {
+                    GetAppOverviewByAppID: () => ({
+                        BIsShortcut: () => true,
+                    }),
+                    GetCachedLandscapeImageURLForApp: () => 'placeholder',
+                },
+                () => s.getAppArt(7)
+            )
+    );
+    assert.strictEqual(got.shortcut, true);
+    assert.deepStrictEqual(got.capsuleUrls, [
+        'real-custom-art',
+        'placeholder',
+    ]);
+});
+
+check('a Steam game still prefers its official art over details', () => {
+    const got = withDetailsStore(
+        {
+            GetAppDetails: () => ({
+                libraryAssets: { strCapsuleImage: 'from-details' },
+            }),
+        },
+        () =>
+            withAppStore(
+                {
+                    GetAppOverviewByAppID: () => ({
+                        BIsShortcut: () => false,
+                    }),
+                    GetCachedLandscapeImageURLForApp: () => 'official',
+                },
+                () => s.getAppArt(7)
+            )
+    );
+    assert.strictEqual(got.shortcut, false);
+    assert.deepStrictEqual(got.capsuleUrls, ['official', 'from-details']);
+});
+
+check('BIsModOrShortcut is accepted where BIsShortcut is absent', () => {
+    // Either predicate may be missing depending on the client build.
+    const got = withAppStore(
+        { GetAppOverviewByAppID: () => ({ BIsModOrShortcut: () => true }) },
+        () => s.getAppArt(7)
+    );
+    assert.strictEqual(got.shortcut, true);
+});
+
+check('a throwing shortcut predicate is treated as a Steam game', () => {
+    const got = withAppStore(
+        {
+            GetAppOverviewByAppID: () => ({
+                BIsShortcut: () => {
+                    throw new Error('nope');
+                },
+            }),
+        },
+        () => s.getAppArt(7)
+    );
+    assert.strictEqual(got.shortcut, false);
+});
+
 check('a missing or malformed appStore yields no art', () => {
-    const none = { iconUrls: [], capsuleUrls: [] };
+    const none = { iconUrls: [], capsuleUrls: [], shortcut: false };
     assert.deepStrictEqual(withAppStore(undefined, () => s.getAppArt(7)), none);
     assert.deepStrictEqual(withAppStore({}, () => s.getAppArt(7)), none);
     assert.deepStrictEqual(
@@ -695,10 +772,12 @@ check('an invalid appid is rejected without touching the store', () => {
             assert.deepStrictEqual(s.getAppArt(0), {
                 iconUrls: [],
                 capsuleUrls: [],
+                shortcut: false,
             });
             assert.deepStrictEqual(s.getAppArt(NaN), {
                 iconUrls: [],
                 capsuleUrls: [],
+                shortcut: false,
             });
         }
     );

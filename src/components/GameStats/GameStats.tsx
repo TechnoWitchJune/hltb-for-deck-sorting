@@ -1,5 +1,4 @@
 import { DialogButtonPrimary, Navigation } from '@decky/ui';
-import { FaRegClock } from 'react-icons/fa';
 import useHltb from '../../hooks/useHltb';
 import { usePreference, useStyle } from '../../hooks/useStyle';
 import style from './style';
@@ -7,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useStatPreferences } from '../../hooks/useStatPreferences';
 import useLocalization from '../../hooks/useLocalization';
 import { appearanceVars, useAppearance } from '../../hooks/useAppearance';
+import { ClockIcon } from './ClockIcon';
 
 type GameStatsProps = {
     game: string;
@@ -156,15 +156,13 @@ export const GameStats = ({ game, appId, id }: GameStatsProps) => {
                 )}
                 {isPlaybar && appearance.showClock && (
                     /*
-                      react-icons rather than the SVG that was linked. It is
-                      already a dependency and already tree-shaken to the one
-                      icon used, so this needs no new asset, no request at
-                      render time, and raises no question about redistributing
-                      someone else's artwork. Colour and size come from the
-                      stylesheet, which is why the icon itself is unstyled.
+                      Drawn here rather than pulled from an icon font, because
+                      the hands have to be holes in the disc and a glyph cannot
+                      do that -- see ClockIcon. Colour and size arrive through
+                      the stylesheet, which is why it takes no props.
                     */
                     <span className="hltb-playbar-clock">
-                        <FaRegClock />
+                        <ClockIcon />
                     </span>
                 )}
                 <ul
